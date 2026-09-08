@@ -3,7 +3,7 @@
     <!-- Navbar / Back -->
     <nav class="relative z-20 border-b border-border-dark bg-bg-deep/90 backdrop-blur-md sticky top-0">
       <div class="max-w-[1300px] mx-auto px-6 h-14 flex items-center justify-between">
-        <button @click="router.push('/jogador/vampire')" class="text-gold hover:text-gold-bright flex items-center gap-2 font-serif uppercase tracking-widest text-xs transition-colors">
+        <button @click="router.push('/vampiro')" class="text-gold hover:text-gold-bright flex items-center gap-2 font-serif uppercase tracking-widest text-xs transition-colors">
           <span class="text-lg">←</span> Retornar à Galeria
         </button>
         <button @click="confirmDelete" class="flex items-center gap-2 text-blood-red hover:text-red-500 transition-colors font-serif text-xs tracking-widest uppercase border border-blood-red/50 hover:border-red-500 px-3 py-1 rounded">
@@ -327,7 +327,7 @@
                   <p class="text-xs text-stone-400 font-sans mt-1">Armas e blindagens prontas para uso em campo ou guardadas no seu refúgio.</p>
                 </div>
                 <button 
-                  @click="router.push('/personagem/inventario?id=' + characterId)" 
+                  @click="router.push('/personagem/loja?id=' + characterId)" 
                   class="px-4 py-2 bg-gold/15 hover:bg-gold/30 border border-gold/40 text-gold text-xs font-serif uppercase tracking-widest rounded transition-all shrink-0 flex items-center gap-1.5 shadow-[0_0_15px_rgba(212,175,55,0.15)]"
                 >
                   <span>🏪</span> Acessar Mercado Negro & Loja
@@ -679,7 +679,7 @@ const confirmDelete = async () => {
   if (confirm('Tem certeza que deseja DELETAR este personagem para sempre?')) {
     try {
       await api.delete('/api/character-vampires/' + characterId.value)
-      router.push('/jogador/vampire')
+      router.push('/vampiro')
     } catch (e) {
       alert('Erro ao deletar personagem')
     }
@@ -771,7 +771,7 @@ const fetchCharacter = async () => {
   try {
     const id = (route.query.id as string) || localStorage.getItem('lira_active_character_id')
     if (!id) {
-      router.push('/jogador/vampire')
+      router.push('/vampiro')
       return
     }
     characterId.value = id
@@ -781,7 +781,7 @@ const fetchCharacter = async () => {
     character.value = res.data
   } catch (err) {
     console.error('Erro ao buscar ficha:', err)
-    router.push('/jogador/vampire')
+    router.push('/vampiro')
   } finally {
     loading.value = false
   }

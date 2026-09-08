@@ -374,13 +374,13 @@ const takeShelter = async (type: string) => {
 
     if (type === 'BUY_MOTEL') {
       showEmergencyModal.value = false
-      router.push(`/personagem/abrigo-hotel?id=${props.characterId}`)
+      router.push(`/personagem/hotel-shelter?id=${props.characterId}`)
       return
     }
 
     if (type === 'BREACH_SEWER') {
       showEmergencyModal.value = false
-      router.push(`/personagem/abrigo-esgoto?id=${props.characterId}`)
+      router.push(`/personagem/sewer-shelter?id=${props.characterId}`)
       return
     }
   } catch (e: any) {

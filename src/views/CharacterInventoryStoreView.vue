@@ -445,7 +445,7 @@ const fetchCharacterAndInventory = async () => {
   try {
     const id = (route.query.id as string) || localStorage.getItem('lira_active_character_id')
     if (!id) {
-      router.push('/jogador/vampire')
+      router.push('/vampiro')
       return
     }
     characterId.value = id

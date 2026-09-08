@@ -47,9 +47,7 @@ const handleLogin = async () => {
     successMessage.value = 'Login realizado com sucesso! Redirecionando...'
     
     // Redirecionamento por Perfil (Role)
-    if (user && user.role === 'LIRA') {
-      router.push('/familia/sala')
-    } else if (user && user.role === 'MESTRE') {
+    if (user && user.role === 'MESTRE') {
       router.push('/mestre')
     } else {
       router.push('/dashboard')

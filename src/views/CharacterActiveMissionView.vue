@@ -755,13 +755,13 @@ const takeShelter = async (type: string) => {
 
     if (type === 'BUY_MOTEL') {
       showEmergencyModal.value = false
-      router.push(`/personagem/abrigo-hotel?id=${characterId.value}`)
+      router.push(`/personagem/hotel-shelter?id=${characterId.value}`)
       return
     }
 
     if (type === 'BREACH_SEWER') {
       showEmergencyModal.value = false
-      router.push(`/personagem/abrigo-esgoto?id=${characterId.value}`)
+      router.push(`/personagem/sewer-shelter?id=${characterId.value}`)
       return
     }
   } catch (e: any) {
@@ -772,7 +772,7 @@ const takeShelter = async (type: string) => {
 onMounted(async () => {
   characterId.value = (route.query.id as string) || localStorage.getItem('lira_active_character_id') || ''
   if (!characterId.value) {
-    router.push('/jogador/vampire')
+    router.push('/vampiro')
     return
   }
 

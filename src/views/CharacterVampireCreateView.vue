@@ -9,7 +9,7 @@
     <!-- HEADER / NAVBAR -->
     <nav class="relative z-20 border-b border-white/5 bg-black/60 backdrop-blur-md sticky top-0">
       <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-        <div class="flex items-center gap-3 cursor-pointer" @click="router.push('/jogador/vampire')">
+        <div class="flex items-center gap-3 cursor-pointer" @click="router.push('/vampiro')">
           <div class="w-8 h-8 rounded-full border border-gold-dim flex items-center justify-center bg-black shadow-[0_0_15px_rgba(212,175,55,0.15)]">
             <span class="text-gold font-serif text-lg">L</span>
           </div>
@@ -25,7 +25,7 @@
             </div>
           </div>
           
-          <button @click="router.push('/jogador/vampire')" class="text-xs font-serif tracking-widest uppercase text-gray-400 hover:text-white transition-colors">
+          <button @click="router.push('/vampiro')" class="text-xs font-serif tracking-widest uppercase text-gray-400 hover:text-white transition-colors">
             Abandonar
           </button>
         </div>
@@ -135,7 +135,7 @@ const handleFinish = async () => {
     if (newChar && newChar.id) {
       router.push(`/personagem/ficha?id=${newChar.id}`)
     } else {
-      router.push('/jogador/vampire')
+      router.push('/vampiro')
     }
     
   } catch (err) {

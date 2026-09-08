@@ -58,7 +58,7 @@
         
         <!-- Botão Novo -->
         <button 
-          @click="router.push('/jogador/vampire/novo')" 
+          @click="router.push('/personagem/criar-vampiro')" 
           class="ml-4 bg-blood/20 border border-blood text-blood-bright font-serif text-xs tracking-widest uppercase px-5 py-2 rounded-full hover:bg-blood hover:text-white hover:shadow-[0_0_15px_rgba(139,0,0,0.4)] transition-all duration-300 transform hover:-translate-y-0.5"
         >
           + Criar Novo

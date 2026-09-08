@@ -7,6 +7,7 @@ const route = useRoute()
 const showFooter = computed(() => {
   const isGameRoute = route.path.startsWith('/personagem') || 
                       route.path.startsWith('/jogador') || 
+                      route.path.startsWith('/vampiro') || 
                       route.path.startsWith('/gm') || 
                       route.path.includes('/radar') || 
                       route.path.includes('/cronicas') || 

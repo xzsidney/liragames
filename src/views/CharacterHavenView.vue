@@ -50,7 +50,7 @@
 
         <div class="flex items-center gap-3">
           <button 
-            @click="router.push('/personagem/inventario?id=' + characterId)" 
+            @click="router.push('/personagem/loja?id=' + characterId)" 
             class="px-4 py-2.5 bg-gold/15 hover:bg-gold/30 border border-gold/40 text-gold text-xs font-serif uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 shadow-[0_0_15px_rgba(212,175,55,0.15)]"
           >
             <span>💼</span>
@@ -249,7 +249,7 @@
             <div v-else class="p-6 text-center text-xs text-stone-500 font-serif italic border border-white/5 rounded-xl bg-black/40 space-y-3">
               <p>Nenhum lacaio contratado guardando o refúgio.</p>
               <button 
-                @click="router.push('/personagem/inventario?id=' + characterId)" 
+                @click="router.push('/personagem/loja?id=' + characterId)" 
                 class="px-4 py-2 bg-cyan-950 hover:bg-cyan-600 border border-cyan-500/40 text-cyan-300 hover:text-black font-serif text-[11px] uppercase tracking-wider rounded-lg transition-all font-bold"
               >
                 Recrutar Especialistas
@@ -383,7 +383,7 @@ const fetchHavenData = async () => {
   try {
     const id = (route.query.id as string) || localStorage.getItem('lira_active_character_id')
     if (!id) {
-      router.push('/jogador/vampire')
+      router.push('/vampiro')
       return
     }
     characterId.value = id

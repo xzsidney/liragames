@@ -24,7 +24,7 @@
     <header class="relative z-20 border-b border-vamp-border bg-vamp-bg/90 backdrop-blur-md sticky top-0 shadow-xl">
       <div class="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
         <div class="flex items-center gap-4">
-          <button @click="router.push('/jogador/vampire')" class="text-parchment-dim hover:text-gold transition-colors flex items-center gap-2 font-serif text-xs uppercase tracking-widest">
+          <button @click="router.push('/vampiro')" class="text-parchment-dim hover:text-gold transition-colors flex items-center gap-2 font-serif text-xs uppercase tracking-widest">
             <span>&larr;</span> Galeria
           </button>
           <div class="h-4 w-px bg-vamp-border mx-2"></div>
@@ -295,7 +295,7 @@
 
             <!-- 2. MEU REFÚGIO -->
             <button 
-              @click="router.push('/personagem/refugio?id=' + characterId)" 
+              @click="router.push('/personagem/haven?id=' + characterId)" 
               class="w-full bg-black/60 hover:bg-amber-950/40 border border-white/10 hover:border-gold/60 p-3.5 rounded-xl transition-all duration-300 flex items-center gap-3.5 group text-left shadow-sm hover:shadow-[0_0_15px_rgba(212,175,55,0.2)]"
             >
               <div class="w-10 h-10 rounded-lg bg-black/80 border border-white/10 flex items-center justify-center text-xl text-gold group-hover:scale-110 transition-transform shrink-0">
@@ -309,7 +309,7 @@
 
             <!-- 3. MERCADO NEGRO -->
             <button 
-              @click="router.push('/personagem/inventario?id=' + characterId)" 
+              @click="router.push('/personagem/loja?id=' + characterId)" 
               class="w-full bg-black/60 hover:bg-amber-950/40 border border-white/10 hover:border-gold/60 p-3.5 rounded-xl transition-all duration-300 flex items-center gap-3.5 group text-left shadow-sm hover:shadow-[0_0_15px_rgba(212,175,55,0.2)]"
             >
               <div class="w-10 h-10 rounded-lg bg-black/80 border border-white/10 flex items-center justify-center text-xl text-gold-dim group-hover:scale-110 transition-transform shrink-0">
@@ -587,7 +587,7 @@ const fetchCharacter = async () => {
   try {
     const id = (route.query.id as string) || localStorage.getItem('lira_active_character_id')
     if (!id) {
-      router.push('/jogador/vampire')
+      router.push('/vampiro')
       return
     }
     characterId.value = id

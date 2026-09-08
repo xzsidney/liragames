@@ -212,7 +212,7 @@ const closeModal = () => {
 
 onMounted(() => {
   if (!characterId) {
-    router.push('/jogador/vampire')
+    router.push('/vampiro')
     return
   }
   fetchHunts()

@@ -37,7 +37,7 @@
       
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div 
-          @click="router.push('/jogador/vampire')"
+          @click="router.push('/vampiro')"
           class="group border border-gold/30 hover:border-gold rounded-xl p-6 bg-black/40 hover:bg-black/60 cursor-pointer transition-all duration-300 shadow-lg hover:shadow-[0_0_20px_rgba(212,175,55,0.2)]"
         >
           <div class="flex items-center justify-between mb-4">

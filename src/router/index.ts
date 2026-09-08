@@ -50,12 +50,14 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/vampiro',
+    alias: ['/jogador/vampire', '/jogador'],
     name: 'vampire-dashboard',
     component: VampireDashboardView,
     meta: { requiresAuth: true }
   },
   {
     path: '/personagem/criar-vampiro',
+    alias: ['/jogador/vampire/novo', '/vampiro/novo'],
     name: 'character-vampire-create',
     component: CharacterVampireCreateView,
     meta: { requiresAuth: true }
@@ -74,18 +76,21 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/personagem/hotel-shelter',
+    alias: ['/personagem/abrigo-hotel'],
     name: 'character-hotel-shelter',
     component: CharacterHotelShelterView,
     meta: { requiresAuth: true }
   },
   {
     path: '/personagem/sewer-shelter',
+    alias: ['/personagem/abrigo-esgoto'],
     name: 'character-sewer-shelter',
     component: CharacterSewerShelterView,
     meta: { requiresAuth: true }
   },
   {
     path: '/personagem/haven',
+    alias: ['/personagem/refugio'],
     name: 'character-haven',
     component: CharacterHavenView,
     meta: { requiresAuth: true }
@@ -110,6 +115,7 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/personagem/loja',
+    alias: ['/personagem/inventario'],
     name: 'character-store',
     component: CharacterInventoryStoreView,
     meta: { requiresAuth: true }
@@ -131,6 +137,10 @@ const routes: Array<RouteRecordRaw> = [
     name: 'character-visual-novel',
     component: CharacterVisualNovelView,
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/dashboard'
   }
 ]
 
