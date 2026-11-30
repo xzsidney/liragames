@@ -1,7 +1,17 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
+import {
+  GuestRoute,
+  ProtectedRoute,
+  RoleRoute,
+} from '@/features/auth/components/RouteGuards';
 
 const HomePage = lazy(() => import('@/features/home/pages/HomePage'));
+const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
+const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
+const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
+const VampireRosterPage = lazy(() => import('@/features/vampire/pages/VampireRosterPage'));
+const GmPortalPreviewPage = lazy(() => import('@/features/gm/pages/GmPortalPreviewPage'));
 const ComingSoonPage = lazy(() => import('@/features/placeholders/ComingSoonPage'));
 
 function PageFallback() {
@@ -27,20 +37,51 @@ export const router = createBrowserRouter([
     element: withSuspense(<HomePage />),
   },
   {
-    path: '/login',
-    element: withSuspense(<ComingSoonPage mode="login" />),
+    element: <GuestRoute />,
+    children: [
+      {
+        path: '/login',
+        element: withSuspense(<LoginPage />),
+      },
+      {
+        path: '/register',
+        element: withSuspense(<RegisterPage />),
+      },
+    ],
   },
   {
-    path: '/register',
-    element: withSuspense(<ComingSoonPage mode="register" />),
-  },
-  {
-    path: '/dashboard',
-    element: withSuspense(<ComingSoonPage mode="dashboard" />),
-  },
-  {
-    path: '/mestre',
-    element: withSuspense(<ComingSoonPage mode="mestre" />),
+    element: <ProtectedRoute />,
+    children: [
+      {
+        path: '/dashboard',
+        element: withSuspense(<DashboardPage />),
+      },
+      {
+        path: '/vampire',
+        element: withSuspense(<VampireRosterPage />),
+      },
+      {
+        path: '/vampire/criar',
+        element: withSuspense(<ComingSoonPage mode="create-vampire" />),
+      },
+      {
+        path: '/personagem/:id',
+        element: withSuspense(<ComingSoonPage mode="character-hub" />),
+      },
+      {
+        path: '/personagem/:id/ficha',
+        element: withSuspense(<ComingSoonPage mode="character-sheet" />),
+      },
+      {
+        element: <RoleRoute allowedRoles={['MESTRE', 'ADMIN']} />,
+        children: [
+          {
+            path: '/mestre',
+            element: withSuspense(<GmPortalPreviewPage />),
+          },
+        ],
+      },
+    ],
   },
   {
     path: '*',
