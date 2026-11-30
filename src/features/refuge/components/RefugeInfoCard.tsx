@@ -107,7 +107,7 @@ export function RefugeInfoCard({
           <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-gold-antique truncate">
             SEU REFÚGIO • {havenZoneName.toUpperCase()}
           </span>
-          <h1 className="mt-0.5 font-decorative text-lg sm:text-xl font-bold leading-tight text-gold-bright truncate">
+          <h1 className="mt-0.5 font-decorative text-lg sm:text-xl font-bold leading-snug text-gold-bright">
             {visualTier.name}
           </h1>
           <p className="mt-0.5 font-sans text-[11px] text-parchment-muted truncate">

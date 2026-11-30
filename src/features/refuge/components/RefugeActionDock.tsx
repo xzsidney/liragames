@@ -54,7 +54,7 @@ export function RefugeActionDock({
         </span>
         <span className="min-w-0">
           <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-white truncate">
-            Descansar / Nova Noite
+            Descansar
           </strong>
           <small className="mt-0.5 block font-sans text-[11px] text-parchment-warm/85 truncate">
             {isAwayFromHaven ? 'Rouse Check • Retornar' : 'Rouse Check • 20:00'}
@@ -62,7 +62,7 @@ export function RefugeActionDock({
         </span>
       </button>
 
-      {/* 2. Evoluir Moradia */}
+      {/* 2. Moradia */}
       <button
         type="button"
         onClick={onOpenUpgrade}
@@ -73,7 +73,7 @@ export function RefugeActionDock({
         </span>
         <span className="min-w-0">
           <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-parchment truncate">
-            Evoluir Moradia
+            Moradia
           </strong>
           <small className="mt-0.5 block font-sans text-[11px] text-parchment-muted truncate">
             Seg. {securityLevel}/5 • Conf. {luxuryLevel}/5
@@ -81,7 +81,7 @@ export function RefugeActionDock({
         </span>
       </button>
 
-      {/* 3. Operações (AFK) */}
+      {/* 3. Operações */}
       <button
         type="button"
         onClick={onOpenOperations}
@@ -97,7 +97,7 @@ export function RefugeActionDock({
         </span>
         <span className="min-w-0">
           <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-parchment truncate">
-            Operações (AFK)
+            Operações
           </strong>
           <small
             className={cn(
@@ -110,7 +110,7 @@ export function RefugeActionDock({
         </span>
       </button>
 
-      {/* 4. Diário & Garagem */}
+      {/* 4. Diário & Frota */}
       <button
         type="button"
         onClick={onOpenMobilityLog}
@@ -121,10 +121,10 @@ export function RefugeActionDock({
         </span>
         <span className="min-w-0">
           <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-parchment truncate">
-            Diário &amp; Garagem
+            Diário &amp; Frota
           </strong>
           <small className="mt-0.5 block font-sans text-[11px] text-parchment-muted truncate">
-            {activitiesCount} {activitiesCount === 1 ? 'registro' : 'registros'} • Frota
+            {activitiesCount} {activitiesCount === 1 ? 'registro' : 'registros'} • Histórico
           </small>
         </span>
       </button>

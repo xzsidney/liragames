@@ -12,6 +12,8 @@ const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
 const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
 const VampireRosterPage = lazy(() => import('@/features/vampire/pages/VampireRosterPage'));
 const RefugePage = lazy(() => import('@/features/refuge/pages/RefugePage'));
+const MacroMapPage = lazy(() => import('@/features/map/pages/MacroMapPage'));
+const ZoneMapPage = lazy(() => import('@/features/map/pages/ZoneMapPage'));
 const GmPortalPreviewPage = lazy(() => import('@/features/gm/pages/GmPortalPreviewPage'));
 const ComingSoonPage = lazy(() => import('@/features/placeholders/ComingSoonPage'));
 
@@ -71,11 +73,11 @@ export const router = createBrowserRouter([
       },
       {
         path: '/personagem/:id/mapa',
-        element: withSuspense(<ComingSoonPage mode="map-macro" />),
+        element: withSuspense(<MacroMapPage />),
       },
       {
         path: '/personagem/:id/mapa/:zoneId',
-        element: withSuspense(<ComingSoonPage mode="map-zone" />),
+        element: withSuspense(<ZoneMapPage />),
       },
       {
         path: '/personagem/:id/ficha',

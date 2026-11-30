@@ -79,9 +79,16 @@ export function RefugeMiniRadarWidget({
   const mapTarget = activeZoneSlug
     ? `/personagem/${characterId}/mapa/${activeZoneSlug}`
     : `/personagem/${characterId}/mapa`;
+  const selectedMapTarget =
+    activeZoneSlug && selectedDistrict
+      ? `/personagem/${characterId}/mapa/${activeZoneSlug}?d=${encodeURIComponent(selectedDistrict.id)}`
+      : mapTarget;
 
   const selectedAttrs = selectedDistrict ? getDistrictAttributes(selectedDistrict) : {};
   const isRumor = selectedDistrict?.knownStatus === 'RUMOR';
+  const isSelectedHaven = Boolean(
+    selectedDistrict && havenLocationId && selectedDistrict.id === havenLocationId,
+  );
   const opsCount = selectedDistrict?.missions?.length ?? 0;
 
   const handleSelectBlip = (blip: TacticalRadarBlip) => {
@@ -150,16 +157,23 @@ export function RefugeMiniRadarWidget({
 
             {selectedDistrict && (
               <div className="rounded-xl border border-lead bg-charcoal/80 p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-serif text-xs font-bold text-parchment truncate">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-serif text-xs font-bold text-parchment leading-snug">
                     {selectedDistrict.name}
                   </span>
-                  <Badge
-                    variant={isRumor ? 'muted' : 'emerald'}
-                    className="px-2 py-0.5 text-[9px]"
-                  >
-                    {isRumor ? 'Boato ?' : 'Explorado'}
-                  </Badge>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                    {isSelectedHaven && (
+                      <Badge variant="gold" className="px-1.5 py-0.5 text-[8.5px]">
+                        SEU REFÚGIO
+                      </Badge>
+                    )}
+                    <Badge
+                      variant={isRumor ? 'muted' : 'emerald'}
+                      className="px-2 py-0.5 text-[9px]"
+                    >
+                      {isRumor ? 'Boato ?' : 'Explorado'}
+                    </Badge>
+                  </div>
                 </div>
 
                 <p className="font-sans text-[11px] text-parchment-muted line-clamp-1">
@@ -182,7 +196,7 @@ export function RefugeMiniRadarWidget({
             )}
 
             <Link
-              to={mapTarget}
+              to={selectedMapTarget}
               className={buttonVariants({
                 variant: 'gold',
                 size: 'sm',
@@ -217,7 +231,7 @@ export function RefugeMiniRadarWidget({
         description="Toque em um blip colorido (explorado) ou ? (boato) para inspecionar."
         footer={
           <Link
-            to={mapTarget}
+            to={selectedMapTarget}
             onClick={() => setMobileOpen(false)}
             className={buttonVariants({ variant: 'gold', size: 'md', className: 'w-full' })}
           >
@@ -240,23 +254,30 @@ export function RefugeMiniRadarWidget({
 
           {selectedDistrict && (
             <div className="rounded-xl border border-lead bg-obsidian/90 p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-serif text-sm font-bold text-gold-bright">
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-serif text-sm font-bold text-gold-bright leading-snug">
                   {selectedDistrict.name}
                 </span>
-                <Badge variant={isRumor ? 'muted' : 'emerald'}>
-                  {isRumor ? (
-                    <>
-                      <HelpCircle className="h-3 w-3" />
-                      Boato
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3 w-3" />
-                      Explorado
-                    </>
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                  {isSelectedHaven && (
+                    <Badge variant="gold" className="px-2 py-0.5 text-[9.5px]">
+                      SEU REFÚGIO
+                    </Badge>
                   )}
-                </Badge>
+                  <Badge variant={isRumor ? 'muted' : 'emerald'}>
+                    {isRumor ? (
+                      <>
+                        <HelpCircle className="h-3 w-3" />
+                        Boato
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3 w-3" />
+                        Explorado
+                      </>
+                    )}
+                  </Badge>
+                </div>
               </div>
               <p className="font-sans text-xs text-parchment-warm">
                 {isRumor
