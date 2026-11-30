@@ -1,13 +1,38 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR" class="dark scroll-smooth">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>lirarpg</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0D0D0F" />
+
+    <title>LiraRPG — Nocturna: Fronteiras Ocultas | Living World Engine</title>
+    <meta
+      name="description"
+      content="LiraRPG é um Motor de Mundo Vivo (Living World Engine) assíncrono ambientado em Nocturna. Viva crônicas solo de Vampiro: A Máscara V5 em 5 a 15 minutos por dia ou narre campanhas no GM Studio."
+    />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="LiraRPG — Nocturna: Fronteiras Ocultas" />
+    <meta property="og:title" content="LiraRPG — Nocturna: Fronteiras Ocultas | Living World Engine" />
+    <meta
+      property="og:description"
+      content="Crônicas urbanas assíncronas de horror pessoal e gótico-punk em Nocturna. Role Dados de Fome V5, explore 48 distritos no Radar Tático e molde a noite no seu ritmo."
+    />
+    <meta property="og:image" content="/images/vampire.png" />
+
+    <!-- Google Fonts: Cinzel Decorative, Cinzel, Lora & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+  <body class="bg-obsidian text-parchment antialiased selection:bg-blood selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
