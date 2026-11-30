@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
@@ -16,6 +16,7 @@ import {
 import type { ResolveIdleMissionResponse } from '@/features/character/types/characterDetail';
 import { DistrictDetailModal } from '@/features/map/components/DistrictDetailModal';
 import { MapActiveMissionPill } from '@/features/map/components/MapActiveMissionPill';
+import { RouteTransitModal } from '@/features/map/components/RouteTransitModal';
 import { TemporaryShelterModal } from '@/features/map/components/TemporaryShelterModal';
 import { ZoneDistrictListModal } from '@/features/map/components/ZoneDistrictListModal';
 import {
@@ -31,13 +32,14 @@ import {
   useStartIdleMissionMutation,
   useStartReconMutation,
 } from '@/features/map/hooks/useMapActions';
+import type { ExecuteTravelResponse } from '@/features/map/types/mapTypes';
 import { RefugeOperationsModal } from '@/features/refuge/components/RefugeOperationsModal';
 import { GameShell } from '@/shared/layout/GameShell';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button, buttonVariants } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 
-type ActiveZoneModal = 'district' | 'shelter' | 'operations' | 'list' | null;
+type ActiveZoneModal = 'route' | 'district' | 'shelter' | 'operations' | 'list' | null;
 
 export default function ZoneMapPage() {
   const { id: characterId = '', zoneId = '' } = useParams<{
@@ -45,11 +47,13 @@ export default function ZoneMapPage() {
     zoneId: string;
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const isPortrait = useIsPortrait();
 
   const [filter, setFilter] = useState<ZoneDistrictFilter>('ALL');
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ActiveZoneModal>(null);
+  const [routeIntent, setRouteIntent] = useState<'district' | 'return-refuge'>('district');
   const [banner, setBanner] = useState<{
     variant: 'success' | 'error' | 'info';
     message: string;
@@ -61,6 +65,7 @@ export default function ZoneMapPage() {
     useState<ResolveIdleMissionResponse | null>(null);
 
   const handledDeepLinkRef = useRef<string | null>(null);
+  const handledReturnRefugeRef = useRef<boolean>(false);
 
   const characterQuery = useCharacterDetailQuery(characterId);
   const nightQuery = useNightStatusQuery(characterId);
@@ -110,50 +115,128 @@ export default function ZoneMapPage() {
   useEffect(() => {
     setSelectedDistrictId(null);
     setActiveModal(null);
+    setRouteIntent('district');
     setJustDispatchedTitle(null);
     setModalError(null);
     handledDeepLinkRef.current = null;
+    handledReturnRefugeRef.current = false;
   }, [zoneId]);
+
+  // Fluxo ?returnRefuge=1: abre automaticamente o RouteTransitModal rumo ao Refúgio
+  const returnRefugeParam = searchParams.get('returnRefuge') === '1';
+  useEffect(() => {
+    if (!returnRefugeParam) {
+      handledReturnRefugeRef.current = false;
+      return;
+    }
+    if (characterQuery.isLoading || nightQuery.isLoading || !havenCtx) return;
+
+    if (currentLocId && havenCtx.district.id === currentLocId) {
+      navigate(`/personagem/${characterId}`, { replace: true });
+      return;
+    }
+
+    if (handledReturnRefugeRef.current) return;
+    handledReturnRefugeRef.current = true;
+    setSelectedDistrictId(havenCtx.district.id);
+    setRouteIntent('return-refuge');
+    setJustDispatchedTitle(null);
+    setModalError(null);
+    setActiveModal('route');
+  }, [
+    returnRefugeParam,
+    characterQuery.isLoading,
+    nightQuery.isLoading,
+    havenCtx,
+    currentLocId,
+    characterId,
+    navigate,
+  ]);
 
   // Deep-link ?d=<districtId>
   const deepLinkDistrictId = searchParams.get('d');
   useEffect(() => {
+    if (returnRefugeParam) return;
     if (!deepLinkDistrictId || districts.length === 0) return;
+    if (characterQuery.isLoading || nightQuery.isLoading) return;
     if (handledDeepLinkRef.current === deepLinkDistrictId) return;
 
     const match = districts.find((d) => d.id === deepLinkDistrictId);
     if (match) {
       handledDeepLinkRef.current = deepLinkDistrictId;
       setSelectedDistrictId(match.id);
+      setRouteIntent('district');
       setJustDispatchedTitle(null);
       setModalError(null);
-      setActiveModal('district');
+      const isAlreadyHere = Boolean(currentLocId && match.id === currentLocId);
+      setActiveModal(isAlreadyHere ? 'district' : 'route');
     }
-  }, [deepLinkDistrictId, districts]);
+  }, [
+    returnRefugeParam,
+    deepLinkDistrictId,
+    districts,
+    characterQuery.isLoading,
+    nightQuery.isLoading,
+    currentLocId,
+  ]);
 
   const selectedDistrict = useMemo(
-    () => districts.find((d) => d.id === selectedDistrictId) ?? null,
-    [districts, selectedDistrictId],
+    () =>
+      districts.find((d) => d.id === selectedDistrictId) ??
+      (routeIntent === 'return-refuge' && havenCtx?.district.id === selectedDistrictId
+        ? havenCtx.district
+        : null),
+    [districts, selectedDistrictId, routeIntent, havenCtx],
   );
 
-  const clearDistrictQueryParam = () => {
-    if (!searchParams.has('d')) return;
+  const clearMapQueryParams = () => {
+    if (!searchParams.has('d') && !searchParams.has('returnRefuge')) return;
     const next = new URLSearchParams(searchParams);
     next.delete('d');
+    next.delete('returnRefuge');
     setSearchParams(next, { replace: true });
   };
 
   const handleSelectDistrict = (districtId: string) => {
+    const isAlreadyHere = Boolean(currentLocId && districtId === currentLocId);
     setSelectedDistrictId(districtId);
+    setRouteIntent('district');
     setJustDispatchedTitle(null);
     setModalError(null);
-    setActiveModal('district');
+    setActiveModal(isAlreadyHere ? 'district' : 'route');
+  };
+
+  const handleCloseRouteModal = () => {
+    setActiveModal(null);
+    setRouteIntent('district');
+    setModalError(null);
+    clearMapQueryParams();
   };
 
   const handleCloseDistrictModal = () => {
     setActiveModal(null);
     setModalError(null);
-    clearDistrictQueryParam();
+    clearMapQueryParams();
+  };
+
+  const handleConfirmTravelSuccess = (res: ExecuteTravelResponse) => {
+    setBanner({
+      variant: res.travel.isSunHazardTriggered ? 'error' : 'success',
+      message: res.message,
+    });
+
+    if (routeIntent === 'return-refuge') {
+      setActiveModal(null);
+      setRouteIntent('district');
+      navigate(`/personagem/${characterId}`);
+      return;
+    }
+
+    setRouteIntent('district');
+    setJustDispatchedTitle(null);
+    setModalError(null);
+    clearMapQueryParams();
+    setActiveModal('district');
   };
 
   const handleStartMission = (missionId: string) => {
@@ -320,7 +403,11 @@ export default function ZoneMapPage() {
         zoneName={radarZone?.name ?? zoneConfig.name}
         zoneDescription={radarZone?.description}
         districts={districts}
-        selectedDistrictId={activeModal === 'district' ? selectedDistrictId : null}
+        selectedDistrictId={
+          activeModal === 'district' || activeModal === 'route'
+            ? selectedDistrictId
+            : null
+        }
         currentLocationId={currentLocId}
         havenLocationId={havenLocId}
         filter={filter}
@@ -370,6 +457,37 @@ export default function ZoneMapPage() {
         filter={filter}
         onFilterChange={setFilter}
         onSelectDistrict={handleSelectDistrict}
+      />
+
+      {/* Modal de Rota Ponto A -> Ponto B estilo Google Maps */}
+      <RouteTransitModal
+        open={activeModal === 'route'}
+        onClose={handleCloseRouteModal}
+        characterId={characterId}
+        characterMoney={character.money ?? 0}
+        zoneName={
+          routeIntent === 'return-refuge'
+            ? (havenCtx?.zone.name ?? radarZone?.name ?? zoneConfig.name)
+            : (radarZone?.name ?? zoneConfig.name)
+        }
+        targetDistrict={selectedDistrict}
+        currentLocationId={currentLocId}
+        currentLocationName={
+          nightStatus?.currentLocation?.name ?? currentCtx?.district.name
+        }
+        havenLocationId={havenLocId}
+        nightStatus={nightStatus}
+        activeMission={activeMission}
+        intent={routeIntent}
+        onConfirmTravelSuccess={handleConfirmTravelSuccess}
+        onOpenOperations={() => {
+          setModalError(null);
+          setActiveModal('operations');
+        }}
+        onOpenShelter={() => {
+          setModalError(null);
+          setActiveModal('shelter');
+        }}
       />
 
       {/* Modal "Dentro do Bairro" + Prévia de Trânsito */}

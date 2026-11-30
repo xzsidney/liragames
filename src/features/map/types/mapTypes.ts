@@ -1,6 +1,7 @@
 import type {
   ActiveIdleMissionResponse,
   CharacterDetail,
+  NightStatusResponse,
 } from '@/features/character/types/characterDetail';
 
 export interface MapPoint {
@@ -32,12 +33,54 @@ export interface NocturnaZoneConfig {
   districtCoords: Record<string, ResponsiveMapPoint>;
 }
 
+export type TransitModeId = 'walk' | 'bike' | 'transit' | 'rideshare' | 'vehicle';
+
+export interface TransitModeOption {
+  id: TransitModeId;
+  label: string;
+  minutes: number;
+  cost: number;
+  unlocked: boolean;
+  lockedReason?: string;
+  note: string;
+  arrivalHourFormatted: string;
+  crossesSunrise: boolean;
+  isLateNight?: boolean;
+}
+
 export interface TransitCalculationResponse {
   fromLocationName: string;
   toLocationName: string;
   transitMinutesInGame: number;
   isSameDistrict: boolean;
   isSameZone: boolean;
+  distanceKm?: number;
+  currentNightMinutes?: number;
+  currentHourFormatted?: string;
+  modes?: TransitModeOption[];
+  recommendedModeId?: TransitModeId;
+}
+
+export type TransitCalculation = TransitCalculationResponse;
+
+export interface TravelExecutionSummary {
+  fromLocationName: string;
+  toLocationName: string;
+  distanceKm: number;
+  modeId: TransitModeId;
+  modeLabel: string;
+  minutesSpent: number;
+  costSpent: number;
+  arrivalHourFormatted: string;
+  isSunHazardTriggered: boolean;
+}
+
+export interface ExecuteTravelResponse {
+  success: boolean;
+  message: string;
+  travel: TravelExecutionSummary;
+  nightStatus: NightStatusResponse;
+  characterMoney: number;
 }
 
 export interface StartReconResponse {

@@ -2,20 +2,34 @@ import httpClient from '@/shared/api/httpClient';
 import type {
   BookHotelResponse,
   EmergencyShelterType,
+  ExecuteTravelResponse,
   HotelTierStars,
   HuntSewerRatsResponse,
   StartReconResponse,
   TakeEmergencyShelterResponse,
   TransitCalculationResponse,
+  TransitModeId,
 } from '@/features/map/types/mapTypes';
 
 export async function calculateTransit(
   fromLocationId: string | null,
   toLocationId: string,
+  characterId?: string,
 ): Promise<TransitCalculationResponse> {
   const { data } = await httpClient.post<TransitCalculationResponse>(
     '/api/night-cycle/transit',
-    { fromLocationId, toLocationId },
+    { fromLocationId, toLocationId, characterId },
+  );
+  return data;
+}
+
+export async function executeTravel(
+  characterId: string,
+  payload: { toLocationId: string; modeId: TransitModeId },
+): Promise<ExecuteTravelResponse> {
+  const { data } = await httpClient.post<ExecuteTravelResponse>(
+    `/api/night-cycle/${characterId}/travel`,
+    payload,
   );
   return data;
 }

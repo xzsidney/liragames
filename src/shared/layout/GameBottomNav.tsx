@@ -29,6 +29,7 @@ export interface GameBottomNavProps {
   zones: RadarLocationNode[];
   currentZoneId?: string | null;
   havenZoneId?: string | null;
+  havenZoneSlug?: string | null;
   currentZoneSlug?: string | null;
   isAwayFromHaven?: boolean;
 }
@@ -39,6 +40,7 @@ export function GameBottomNav({
   zones,
   currentZoneId,
   havenZoneId,
+  havenZoneSlug,
   currentZoneSlug,
   isAwayFromHaven = false,
 }: GameBottomNavProps) {
@@ -47,6 +49,18 @@ export function GameBottomNav({
   const navigate = useNavigate();
 
   const orderedZones = sortRadarZones(zones);
+  const resolvedHavenZoneSlug =
+    havenZoneSlug ??
+    (havenZoneId
+      ? (() => {
+          const matched = orderedZones.find((z) => z.id === havenZoneId);
+          return matched ? slugifyZoneName(matched.name) : null;
+        })()
+      : null);
+  const havenTarget =
+    isAwayFromHaven && resolvedHavenZoneSlug
+      ? `/personagem/${characterId}/mapa/${resolvedHavenZoneSlug}?returnRefuge=1`
+      : `/personagem/${characterId}`;
 
   useEffect(() => {
     if (!mapMenuOpen) return;
@@ -234,7 +248,12 @@ export function GameBottomNav({
           </button>
 
           <Link
-            to={`/personagem/${characterId}`}
+            to={havenTarget}
+            title={
+              isAwayFromHaven
+                ? 'Você está fora do bairro do Refúgio — traçar rota de volta'
+                : 'Abrir seu Refúgio'
+            }
             className={cn(
               'relative flex flex-col items-center justify-center gap-1 py-2.5 px-1 font-serif text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-colors',
               activeTab === 'refuge'

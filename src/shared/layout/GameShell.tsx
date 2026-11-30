@@ -64,6 +64,7 @@ export function GameShell({
         zones={zones}
         currentZoneId={currentContext?.zone.id ?? null}
         havenZoneId={havenContext?.zone.id ?? null}
+        havenZoneSlug={havenContext?.zoneSlug ?? null}
         currentZoneSlug={currentZoneSlug}
         isAwayFromHaven={isAwayFromHaven}
       />

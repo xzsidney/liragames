@@ -100,6 +100,7 @@ export function DistrictDetailModal({
   const transitQuery = useTransitQuery(
     currentLocationId,
     district?.id,
+    characterId,
     open && Boolean(district) && !isHere,
   );
 
