@@ -1,0 +1,109 @@
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Moon, Sun } from 'lucide-react';
+import { formatCurrencyBRL } from '@/features/character/model/refugeVisuals';
+import { cn } from '@/shared/lib/cn';
+
+export interface GameTopHudProps {
+  characterId: string;
+  currentHourFormatted: string;
+  isDaytime: boolean;
+  isSunHazardActive: boolean;
+  money: number;
+  locationName?: string | null;
+  zoneName?: string | null;
+  zoneSlug?: string | null;
+  isLoading?: boolean;
+}
+
+export function GameTopHud({
+  characterId,
+  currentHourFormatted,
+  isDaytime,
+  isSunHazardActive,
+  money,
+  locationName,
+  zoneName,
+  zoneSlug,
+  isLoading = false,
+}: GameTopHudProps) {
+  const isSolarWarning = isDaytime || isSunHazardActive;
+  const mapTarget = zoneSlug
+    ? `/personagem/${characterId}/mapa/${zoneSlug}`
+    : `/personagem/${characterId}/mapa`;
+
+  const locationDisplay = locationName
+    ? zoneName
+      ? `${locationName} • ${zoneName}`
+      : locationName
+    : 'Nocturna';
+
+  return (
+    <header
+      aria-label="Status Noturno, Saldo e Localização"
+      className="fixed top-3 left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-2 sm:gap-3 rounded-full border border-gold-antique/30 bg-obsidian/85 px-2.5 sm:px-4 py-1.5 backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.78)]"
+    >
+      <Link
+        to="/vampire"
+        aria-label="Voltar para Meus Vampiros"
+        title="Voltar para a Cripta (/vampire)"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-1.5 py-0.5 font-serif text-[11px] font-bold uppercase tracking-wider text-parchment-muted hover:text-gold-bright transition-colors"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        <span className="hidden lg:inline">Cripta</span>
+      </Link>
+
+      <span className="h-3.5 w-px shrink-0 bg-lead" aria-hidden="true" />
+
+      {/* Relógio Noturno */}
+      <div
+        title={
+          isSunHazardActive
+            ? 'Alerta Solar: retorne imediatamente para um abrigo!'
+            : isDaytime
+              ? 'Amanhecer (06:00) • Dia em Nocturna'
+              : 'Ciclo Noturno de Nocturna (20:00–06:00)'
+        }
+        className={cn(
+          'inline-flex shrink-0 items-center gap-1.5 font-mono text-xs font-bold',
+          isSunHazardActive
+            ? 'text-red-400 animate-pulse'
+            : isSolarWarning
+              ? 'text-amber-300'
+              : 'text-parchment',
+        )}
+      >
+        {isSolarWarning ? (
+          <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        ) : (
+          <Moon className="h-3.5 w-3.5 shrink-0 text-gold-bright" aria-hidden="true" />
+        )}
+        <span>{isLoading ? '--:--' : currentHourFormatted}</span>
+        <span className="hidden sm:inline font-sans text-[11px] font-medium text-parchment-muted">
+          • {isSunHazardActive ? 'Perigo Solar' : isDaytime ? 'Dia' : 'Nocturna'}
+        </span>
+      </div>
+
+      <span className="h-3.5 w-px shrink-0 bg-lead" aria-hidden="true" />
+
+      {/* Saldo */}
+      <div className="shrink-0 font-mono text-xs font-bold text-gold-bright">
+        {isLoading ? 'R$ ---' : formatCurrencyBRL(money)}
+      </div>
+
+      <span className="h-3.5 w-px shrink-0 bg-lead" aria-hidden="true" />
+
+      {/* Bairro Atual • Zona */}
+      <Link
+        to={mapTarget}
+        title="Abrir mapa da zona atual"
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-950/50 px-2.5 py-0.5 font-sans text-[11px] font-semibold text-emerald-200 hover:border-emerald-400/70 hover:bg-emerald-900/50 transition-colors"
+      >
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
+          aria-hidden="true"
+        />
+        <span className="max-w-[115px] sm:max-w-[220px] truncate">{locationDisplay}</span>
+      </Link>
+    </header>
+  );
+}

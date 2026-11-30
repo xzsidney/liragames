@@ -61,11 +61,11 @@ export function Modal({
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className={cn(
-              'relative z-10 w-full max-w-lg rounded-2xl border border-gold-antique/45 bg-charcoal p-6 shadow-[0_24px_65px_-12px_rgba(0,0,0,0.95)]',
+              'relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-2xl border border-gold-antique/45 bg-charcoal p-6 shadow-[0_24px_65px_-12px_rgba(0,0,0,0.95)]',
               className,
             )}
           >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-lead">
+            <div className="flex shrink-0 items-start justify-between gap-4 pb-4 border-b border-lead">
               <div>
                 <h2 className="font-decorative text-lg sm:text-xl font-bold text-gold-bright">
                   {title}
@@ -84,10 +84,10 @@ export function Modal({
               </button>
             </div>
 
-            <div className="mt-5">{children}</div>
+            <div className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1">{children}</div>
 
             {footer && (
-              <div className="mt-6 pt-4 border-t border-lead flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+              <div className="mt-6 shrink-0 pt-4 border-t border-lead flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                 {footer}
               </div>
             )}

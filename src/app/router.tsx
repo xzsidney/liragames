@@ -11,6 +11,7 @@ const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
 const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
 const VampireRosterPage = lazy(() => import('@/features/vampire/pages/VampireRosterPage'));
+const RefugePage = lazy(() => import('@/features/refuge/pages/RefugePage'));
 const GmPortalPreviewPage = lazy(() => import('@/features/gm/pages/GmPortalPreviewPage'));
 const ComingSoonPage = lazy(() => import('@/features/placeholders/ComingSoonPage'));
 
@@ -66,11 +67,27 @@ export const router = createBrowserRouter([
       },
       {
         path: '/personagem/:id',
-        element: withSuspense(<ComingSoonPage mode="character-hub" />),
+        element: withSuspense(<RefugePage />),
+      },
+      {
+        path: '/personagem/:id/mapa',
+        element: withSuspense(<ComingSoonPage mode="map-macro" />),
+      },
+      {
+        path: '/personagem/:id/mapa/:zoneId',
+        element: withSuspense(<ComingSoonPage mode="map-zone" />),
       },
       {
         path: '/personagem/:id/ficha',
         element: withSuspense(<ComingSoonPage mode="character-sheet" />),
+      },
+      {
+        path: '/personagem/:id/cronicas',
+        element: withSuspense(<ComingSoonPage mode="chronicles" />),
+      },
+      {
+        path: '/personagem/:id/rumores',
+        element: withSuspense(<ComingSoonPage mode="rumors" />),
       },
       {
         element: <RoleRoute allowedRoles={['MESTRE', 'ADMIN']} />,
