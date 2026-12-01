@@ -20,6 +20,7 @@ import {
 } from '@/features/character/hooks/useCharacterGame';
 import { findLocationContext } from '@/features/character/model/radarMapping';
 import {
+  extractHavenRefugeTypeId,
   extractHavenRetainers,
   resolveActiveRefugeVisualTier,
 } from '@/features/character/model/refugeVisuals';
@@ -151,10 +152,12 @@ export default function RefugePage() {
   const securityLevel = character.Haven?.securityLevel ?? 1;
   const luxuryLevel = character.Haven?.luxuryLevel ?? 1;
   const retainers = extractHavenRetainers(character.Haven);
+  const initialRefugeTypeId = extractHavenRefugeTypeId(character.Haven);
   const activeVisualTier = resolveActiveRefugeVisualTier(
     securityLevel,
     luxuryLevel,
     sceneOverrideId,
+    initialRefugeTypeId,
   );
 
   const currentLocId =

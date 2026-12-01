@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ShieldAlert } from 'lucide-react';
+import { Loader2, ShieldAlert } from 'lucide-react';
 import { fetchProfileRequest } from '@/features/auth/api/authApi';
+import { useCharacterDetailQuery } from '@/features/character/hooks/useCharacterGame';
 import { AppShell } from '@/shared/layout/AppShell';
 import type { UserRole } from '@/shared/types/auth';
 import { Badge } from '@/shared/ui/Badge';
@@ -89,6 +90,35 @@ export function RoleRoute({ allowedRoles }: { allowedRoles: UserRole[] }) {
         </div>
       </AppShell>
     );
+  }
+
+  return <Outlet />;
+}
+
+export function CharacterSetupGuard() {
+  const { id: characterId = '' } = useParams<{ id: string }>();
+  const user = useAuthStore((state) => state.user);
+  const isNarratorOrAdmin = user?.role === 'MESTRE' || user?.role === 'ADMIN';
+
+  const characterQuery = useCharacterDetailQuery(characterId);
+
+  if (isNarratorOrAdmin || !characterId) {
+    return <Outlet />;
+  }
+
+  if (characterQuery.isLoading) {
+    return (
+      <div className="min-h-[100dvh] bg-obsidian text-parchment flex flex-col items-center justify-center gap-3 px-4">
+        <Loader2 className="h-8 w-8 animate-spin text-gold-bright" />
+        <p className="font-serif text-xs uppercase tracking-[0.22em] text-parchment-muted">
+          Verificando Refúgio do Membro...
+        </p>
+      </div>
+    );
+  }
+
+  if (characterQuery.data && !characterQuery.data.Haven) {
+    return <Navigate to={`/personagem/${characterId}/setup-refugio`} replace />;
   }
 
   return <Outlet />;

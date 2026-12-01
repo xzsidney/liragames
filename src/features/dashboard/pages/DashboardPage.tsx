@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Crown, Moon, Plus, Skull, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, Crown, Moon, Play, Plus, Shield, Skull, Sparkles } from 'lucide-react';
 import { useMyVampiresQuery } from '@/features/vampire/api/vampireApi';
 import { AppShell } from '@/shared/layout/AppShell';
 import { cn } from '@/shared/lib/cn';
@@ -65,6 +65,7 @@ export default function DashboardPage() {
 
   const canAccessGm = user?.role === 'MESTRE' || user?.role === 'ADMIN';
   const latestVampire = vampires[0];
+  const roleLabel = user?.role === 'ADMIN' ? 'ADMIN' : user?.role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
 
   const countLabel = loadingVampires
     ? 'Sincronizando...'
@@ -95,10 +96,16 @@ export default function DashboardPage() {
 
           <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
-              <Badge variant="blood" pulseDot className="mb-4">
-                <Moon className="h-3.5 w-3.5" />
-                Nocturna • Ciclo Noturno 20:00–06:00
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2 mb-4">
+                <Badge variant="blood" pulseDot>
+                  <Moon className="h-3.5 w-3.5" />
+                  Nocturna • Ciclo Noturno 20:00–06:00
+                </Badge>
+                <Badge variant={canAccessGm ? 'gold' : 'muted'}>
+                  <Shield className="h-3 w-3" />
+                  Perfil: {roleLabel}
+                </Badge>
+              </div>
 
               <h1 className="font-decorative text-2xl sm:text-4xl font-bold text-gold-bright leading-tight">
                 Bem-vindo à Noite, {user?.name ?? 'Membro'}
@@ -109,14 +116,14 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            {canAccessGm && (
-              <div className="shrink-0 rounded-2xl border border-gold-antique/55 bg-obsidian/90 p-5 sm:min-w-[290px]">
-                <div className="flex items-center gap-2 text-gold-bright font-serif text-xs font-bold uppercase tracking-widest mb-2">
+            {canAccessGm ? (
+              <div className="shrink-0 rounded-2xl border border-gold-antique/55 bg-obsidian/90 p-5 sm:min-w-[290px] space-y-2.5">
+                <div className="flex items-center gap-2 text-gold-bright font-serif text-xs font-bold uppercase tracking-widest">
                   <Crown className="h-4 w-4" />
-                  Acesso de Narrador
+                  Acesso de Narrador ({roleLabel})
                 </div>
-                <p className="font-lore text-xs text-parchment-muted leading-relaxed mb-4">
-                  Orquestre cenas, missões AFK e monitore os Membros ativos de Nocturna.
+                <p className="font-lore text-xs text-parchment-muted leading-relaxed">
+                  Orquestre cenas, missões AFK e gerencie múltiplos personagens e NPCs na Cripta.
                 </p>
                 <Link
                   to="/mestre"
@@ -125,6 +132,52 @@ export default function DashboardPage() {
                   Acessar GM Studio
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
+                <Link
+                  to="/vampire"
+                  className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-full' })}
+                >
+                  <Skull className="h-3.5 w-3.5" />
+                  Cripta (Múltiplos Personagens)
+                </Link>
+              </div>
+            ) : (
+              <div className="shrink-0 rounded-2xl border border-blood/55 bg-obsidian/90 p-5 sm:min-w-[290px] space-y-3">
+                <div className="flex items-center gap-2 text-gold-bright font-serif text-xs font-bold uppercase tracking-widest">
+                  <Skull className="h-4 w-4 text-red-400" />
+                  {latestVampire ? 'Personagem Ativo' : 'Iniciar Crônica'}
+                </div>
+                {latestVampire ? (
+                  <>
+                    <div className="rounded-xl border border-lead bg-charcoal/80 px-3.5 py-2.5">
+                      <p className="font-serif text-sm font-bold text-gold-bright truncate">
+                        {latestVampire.name}
+                      </p>
+                      <p className="font-sans text-[11px] text-parchment-muted truncate">
+                        {latestVampire.DefinitionClan?.name ?? 'Caitiff'} • {latestVampire.generation}ª Geração
+                      </p>
+                    </div>
+                    <Link
+                      to="/jogar"
+                      className={buttonVariants({ variant: 'blood', size: 'sm', className: 'w-full' })}
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Continuar em Nocturna
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-lore text-xs text-parchment-muted leading-relaxed">
+                      Você ainda não possui um neófito desperto em São Paulo.
+                    </p>
+                    <Link
+                      to="/vampire/criar"
+                      className={buttonVariants({ variant: 'blood', size: 'sm', className: 'w-full' })}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Criar Meu Vampiro
+                    </Link>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -189,26 +242,32 @@ export default function DashboardPage() {
 
                 <div className="mt-5 pt-4 border-t border-lead/80 space-y-2.5">
                   <Link
-                    to="/vampire"
+                    to={canAccessGm ? '/vampire' : '/jogar'}
                     className={buttonVariants({
                       variant: 'blood',
                       size: 'md',
                       className: 'w-full',
                     })}
                   >
-                    Acessar Meus Vampiros →
+                    {canAccessGm
+                      ? 'Acessar Meus Vampiros →'
+                      : latestVampire
+                        ? '▶ Continuar em Nocturna'
+                        : 'Criar Meu Vampiro →'}
                   </Link>
-                  <Link
-                    to="/vampire/criar"
-                    className={buttonVariants({
-                      variant: 'outline',
-                      size: 'sm',
-                      className: 'w-full',
-                    })}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Criar Novo Vampiro
-                  </Link>
+                  {(canAccessGm || !latestVampire) && (
+                    <Link
+                      to="/vampire/criar"
+                      className={buttonVariants({
+                        variant: 'outline',
+                        size: 'sm',
+                        className: 'w-full',
+                      })}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {canAccessGm ? 'Criar Novo Vampiro' : 'Iniciar Criação V5'}
+                    </Link>
+                  )}
                 </div>
               </div>
             </article>
@@ -255,6 +314,26 @@ export default function DashboardPage() {
             ))}
           </div>
         </section>
+
+        {/* Espaço Reservado: Modo Livro 4G */}
+        <Card variant="default" className="border-lead/70 bg-charcoal/50 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-antique/35 bg-obsidian text-gold-bright">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-serif text-sm font-bold text-gold-bright">
+                  Modo Livro 4G (Leitura Leve Offline-Ready)
+                </h3>
+                <Badge variant="muted">Em Breve</Badge>
+              </div>
+              <p className="mt-1 font-lore text-xs text-parchment-muted">
+                Experiência textual ultracompacta para jogar crônicas solo e consultar a ficha em conexões móveis.
+              </p>
+            </div>
+          </div>
+        </Card>
       </div>
     </AppShell>
   );

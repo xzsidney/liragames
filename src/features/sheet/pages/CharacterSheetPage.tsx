@@ -230,14 +230,14 @@ export default function CharacterSheetPage() {
   return (
     <GameShell characterId={characterId} activeTab="sheet">
       <div
-        className="min-h-[100dvh] px-2 sm:px-4 pt-16 sm:pt-20 pb-24"
+        className="min-h-[100dvh] px-2 sm:px-4 pt-20 sm:pt-24 pb-24"
         style={{
           background:
             'radial-gradient(ellipse at 50% 14%, rgba(182, 132, 54, 0.2), transparent 54%), radial-gradient(circle at 20% 80%, rgba(128, 28, 34, 0.16), transparent 52%), #0b0907',
         }}
       >
         {banner && (
-          <div className="fixed top-16 left-1/2 z-40 w-[min(480px,calc(100vw-24px))] -translate-x-1/2">
+          <div className="fixed bottom-24 left-1/2 z-40 w-[min(480px,calc(100vw-24px))] -translate-x-1/2">
             <AlertBanner
               variant={banner.variant}
               onDismiss={() => setBanner(null)}

@@ -432,6 +432,14 @@
   text-overflow: ellipsis;
 }
 
+.manuscript-sheet .scroll-cell strong.scroll-cell-wrap {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.25;
+}
+
 .manuscript-sheet .scroll-cell small {
   font-family: 'Cinzel', serif;
   font-size: 8.5px;

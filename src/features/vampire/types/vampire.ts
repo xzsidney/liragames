@@ -30,8 +30,16 @@ export interface VampireCharacterSummary {
   isAwake: boolean;
   nightMinutesSpent?: number;
   isRestingInHaven?: boolean;
+  currentLocationId?: string | null;
   DefinitionClan?: VampireClanRef | null;
   DefinitionPredator?: VampirePredatorRef | null;
+  Haven?: {
+    id: string;
+    locationId: string;
+    securityLevel: number;
+    luxuryLevel: number;
+    attributes?: unknown;
+  } | null;
 }
 
 export interface AwakenVampireResponse {

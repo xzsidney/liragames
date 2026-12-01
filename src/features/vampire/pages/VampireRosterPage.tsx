@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, Plus, RefreshCw, Search, Skull } from 'lucide-react';
+import { Loader2, Play, Plus, RefreshCw, Search, Skull } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
   useAwakenVampireMutation,
@@ -16,8 +16,11 @@ import { Button, buttonVariants } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
 import { Modal } from '@/shared/ui/Modal';
+import { useAuthStore } from '@/stores/authStore';
 
 export default function VampireRosterPage() {
+  const user = useAuthStore((state) => state.user);
+  const isNarratorOrAdmin = user?.role === 'MESTRE' || user?.role === 'ADMIN';
   const [searchTerm, setSearchTerm] = useState('');
   const [feedback, setFeedback] = useState<{
     variant: 'success' | 'error';
@@ -130,15 +133,32 @@ export default function VampireRosterPage() {
               Atualizar
             </Button>
 
-            <Link
-              to="/vampire/criar"
-              className={buttonVariants({ variant: 'blood', size: 'md' })}
-            >
-              <Plus className="h-4 w-4" />
-              Criar Novo Vampiro
-            </Link>
+            {isNarratorOrAdmin || characters.length === 0 ? (
+              <Link
+                to="/vampire/criar"
+                className={buttonVariants({ variant: 'blood', size: 'md' })}
+              >
+                <Plus className="h-4 w-4" />
+                Criar Novo Vampiro
+              </Link>
+            ) : (
+              <Link
+                to="/jogar"
+                className={buttonVariants({ variant: 'gold', size: 'md' })}
+              >
+                <Play className="h-4 w-4" />
+                Ir para Meu Personagem
+              </Link>
+            )}
           </div>
         </div>
+
+        {!isNarratorOrAdmin && characters.length >= 1 && (
+          <AlertBanner variant="info" title="Regra de 1 personagem ativo por conta">
+            Cada jogador pode manter apenas 1 personagem ativo em Nocturna. Para criar um novo
+            neófito, exclua o personagem atual na Ficha antes de iniciar outro Abraço.
+          </AlertBanner>
+        )}
 
         {/* Feedback de Ações (Despertar / Exclusão) */}
         {feedback && (

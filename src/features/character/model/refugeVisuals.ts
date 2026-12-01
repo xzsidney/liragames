@@ -190,6 +190,91 @@ export function extractHavenRetainers(haven?: CharacterHaven | null): string[] {
   return attrs.retainers.filter((item): item is string => typeof item === 'string');
 }
 
+export function extractHavenRefugeTypeId(haven?: CharacterHaven | null): string | null {
+  const attrs = parseJsonSafe<{ refugeTypeId?: unknown }>(haven?.attributes, {});
+  return typeof attrs.refugeTypeId === 'string' ? attrs.refugeTypeId : null;
+}
+
+export interface InitialRefugeOption {
+  id: 'rua' | 'esgoto' | 'mata' | 'galpao' | 'kitnet';
+  name: string;
+  cost: number;
+  securityLevel: number;
+  luxuryLevel: number;
+  image: string;
+  description: string;
+  natureOnly?: boolean;
+}
+
+export const INITIAL_REFUGE_OPTIONS: InitialRefugeOption[] = [
+  {
+    id: 'rua',
+    name: 'A Rua / Beco',
+    cost: 0,
+    securityLevel: 1,
+    luxuryLevel: 1,
+    image: '/refuges/refuge_rua.jpg',
+    description: 'Furtividade urbana entre marquises e vielas, sem custo inicial.',
+  },
+  {
+    id: 'esgoto',
+    name: 'Esgoto / Subterrâneo',
+    cost: 0,
+    securityLevel: 1,
+    luxuryLevel: 1,
+    image: '/refuges/refuge_esgoto.jpg',
+    description: 'Galerias profundas ocultas de patrulhas e câmeras municipais.',
+  },
+  {
+    id: 'mata',
+    name: 'Mata / Toca Natural',
+    cost: 0,
+    securityLevel: 1,
+    luxuryLevel: 1,
+    image: '/refuges/refuge_mata.jpg',
+    description: 'Cobertura vegetal densa. Disponível apenas nos 6 bairros de mata.',
+    natureOnly: true,
+  },
+  {
+    id: 'galpao',
+    name: 'Galpão Abandonado',
+    cost: 150,
+    securityLevel: 1,
+    luxuryLevel: 1,
+    image: '/refuges/refuge_galpao.jpg',
+    description: 'Estrutura industrial fechada com espaço tático e isolamento.',
+  },
+  {
+    id: 'kitnet',
+    name: 'Quarto / Kitnet Simples',
+    cost: 400,
+    securityLevel: 2,
+    luxuryLevel: 1,
+    image: '/refuges/refuge_kitnet.jpg',
+    description: 'Tranca reforçada, blackout e Segurança Nível 2 desde a primeira noite.',
+  },
+];
+
+const NATURE_DISTRICT_SET = new Set([
+  'serra da cantareira',
+  'cantareira',
+  'tremembe',
+  'grajau',
+  'interlagos',
+  'butanta',
+  'alto de pinheiros',
+]);
+
+export function isNatureDistrict(districtName?: string | null): boolean {
+  if (!districtName) return false;
+  const normalized = districtName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+  return NATURE_DISTRICT_SET.has(normalized);
+}
+
 export function calculateHavenUpgradeCost(currentLevel: number): number {
   return (Math.max(0, currentLevel) + 1) * 3500;
 }
@@ -231,11 +316,18 @@ export function resolveActiveRefugeVisualTier(
   securityLevel = 1,
   luxuryLevel = 1,
   overrideTierId?: string | null,
+  initialRefugeTypeId?: string | null,
 ): RefugeVisualTier {
   if (overrideTierId) {
     const matched = REFUGE_VISUAL_TIERS.find((t) => t.id === overrideTierId);
     if (matched && isRefugeTierUnlocked(matched, securityLevel, luxuryLevel)) {
       return matched;
+    }
+  }
+  if (initialRefugeTypeId && securityLevel + luxuryLevel <= 3) {
+    const initialMatched = REFUGE_VISUAL_TIERS.find((t) => t.id === initialRefugeTypeId);
+    if (initialMatched) {
+      return initialMatched;
     }
   }
   return getDefaultRefugeVisualTier(securityLevel, luxuryLevel);

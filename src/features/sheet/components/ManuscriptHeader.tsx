@@ -126,7 +126,12 @@ export function ManuscriptHeader({
                   onClick={editableClick(onOpenBio)}
                   tabIndex={isEditMode ? 0 : -1}
                 >
-                  <strong title={character.concept ?? ''}>{character.concept || '—'}</strong>
+                  <strong
+                    title={character.concept ?? ''}
+                    className="scroll-cell-wrap"
+                  >
+                    {character.concept || '—'}
+                  </strong>
                   <small>Conceito</small>
                 </button>
                 <div className="scroll-cell">

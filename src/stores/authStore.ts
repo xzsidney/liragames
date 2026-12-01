@@ -15,7 +15,7 @@ export function getDefaultAuthRoute(role?: UserRole): string {
   if (role === 'MESTRE' || role === 'ADMIN') {
     return '/mestre';
   }
-  return '/dashboard';
+  return '/jogar';
 }
 
 export const useAuthStore = create<AuthState>()(

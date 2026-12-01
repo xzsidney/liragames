@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import {
+  CharacterSetupGuard,
   GuestRoute,
   ProtectedRoute,
   RoleRoute,
@@ -9,8 +10,11 @@ import {
 const HomePage = lazy(() => import('@/features/home/pages/HomePage'));
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
+const PlayEntryPage = lazy(() => import('@/features/auth/pages/PlayEntryPage'));
 const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
 const VampireRosterPage = lazy(() => import('@/features/vampire/pages/VampireRosterPage'));
+const CreateVampirePage = lazy(() => import('@/features/character-creation/pages/CreateVampirePage'));
+const RefugeSetupPage = lazy(() => import('@/features/refuge/pages/RefugeSetupPage'));
 const RefugePage = lazy(() => import('@/features/refuge/pages/RefugePage'));
 const MacroMapPage = lazy(() => import('@/features/map/pages/MacroMapPage'));
 const ZoneMapPage = lazy(() => import('@/features/map/pages/ZoneMapPage'));
@@ -57,6 +61,10 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       {
+        path: '/jogar',
+        element: withSuspense(<PlayEntryPage />),
+      },
+      {
         path: '/dashboard',
         element: withSuspense(<DashboardPage />),
       },
@@ -66,31 +74,40 @@ export const router = createBrowserRouter([
       },
       {
         path: '/vampire/criar',
-        element: withSuspense(<ComingSoonPage mode="create-vampire" />),
+        element: withSuspense(<CreateVampirePage />),
       },
       {
-        path: '/personagem/:id',
-        element: withSuspense(<RefugePage />),
+        path: '/personagem/:id/setup-refugio',
+        element: withSuspense(<RefugeSetupPage />),
       },
       {
-        path: '/personagem/:id/mapa',
-        element: withSuspense(<MacroMapPage />),
-      },
-      {
-        path: '/personagem/:id/mapa/:zoneId',
-        element: withSuspense(<ZoneMapPage />),
-      },
-      {
-        path: '/personagem/:id/ficha',
-        element: withSuspense(<CharacterSheetPage />),
-      },
-      {
-        path: '/personagem/:id/cronicas',
-        element: withSuspense(<ComingSoonPage mode="chronicles" />),
-      },
-      {
-        path: '/personagem/:id/rumores',
-        element: withSuspense(<ComingSoonPage mode="rumors" />),
+        element: <CharacterSetupGuard />,
+        children: [
+          {
+            path: '/personagem/:id',
+            element: withSuspense(<RefugePage />),
+          },
+          {
+            path: '/personagem/:id/mapa',
+            element: withSuspense(<MacroMapPage />),
+          },
+          {
+            path: '/personagem/:id/mapa/:zoneId',
+            element: withSuspense(<ZoneMapPage />),
+          },
+          {
+            path: '/personagem/:id/ficha',
+            element: withSuspense(<CharacterSheetPage />),
+          },
+          {
+            path: '/personagem/:id/cronicas',
+            element: withSuspense(<ComingSoonPage mode="chronicles" />),
+          },
+          {
+            path: '/personagem/:id/rumores',
+            element: withSuspense(<ComingSoonPage mode="rumors" />),
+          },
+        ],
       },
       {
         element: <RoleRoute allowedRoles={['MESTRE', 'ADMIN']} />,
