@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Crown, Menu, Moon, Skull, Sun } from 'lucide-react';
+import { useMissionCountdown } from '@/features/character/hooks/useMissionCountdown';
 import { formatCurrencyBRL } from '@/features/character/model/refugeVisuals';
+import type { ActiveIdleMissionResponse } from '@/features/character/types/characterDetail';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -13,6 +15,7 @@ export interface GameTopHudProps {
   locationName?: string | null;
   zoneName?: string | null;
   zoneSlug?: string | null;
+  activeMission?: ActiveIdleMissionResponse | null;
   isLoading?: boolean;
 }
 
@@ -25,6 +28,7 @@ export function GameTopHud({
   locationName,
   zoneName,
   zoneSlug,
+  activeMission = null,
   isLoading = false,
 }: GameTopHudProps) {
   const user = useAuthStore((state) => state.user);
@@ -33,6 +37,15 @@ export function GameTopHud({
   const mapTarget = zoneSlug
     ? `/personagem/${characterId}/mapa/${zoneSlug}`
     : `/personagem/${characterId}/mapa`;
+
+  const isMissionPaused = Boolean(activeMission?.isPausedBySunHazard);
+  const missionCountdown = useMissionCountdown(
+    activeMission?.expiresAt,
+    isMissionPaused,
+  );
+  const isMissionReady =
+    Boolean(activeMission?.readyToResolve) ||
+    (!isMissionPaused && missionCountdown.isExpired);
 
   const locationDisplay = locationName
     ? zoneName
@@ -131,6 +144,37 @@ export function GameTopHud({
         />
         <span className="max-w-[115px] sm:max-w-[220px] truncate">{locationDisplay}</span>
       </Link>
+
+      {/* Chip Global de Operação Ativa */}
+      {activeMission && (
+        <>
+          <span className="h-3.5 w-px shrink-0 bg-lead" aria-hidden="true" />
+          <Link
+            to={`/personagem/${characterId}/missao-ativa`}
+            title={
+              isMissionPaused
+                ? 'Operação paralisada pelo sol! Abrir Centro de Operação'
+                : isMissionReady
+                  ? 'Operação concluída! Clique para coletar recompensas'
+                  : 'Acompanhar operação ativa'
+            }
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold transition-colors',
+              isMissionPaused
+                ? 'border-red-500/70 bg-blood-deep/85 text-red-200 hover:bg-blood'
+                : isMissionReady
+                  ? 'border-gold-bright/80 bg-gold-antique/25 text-gold-bright animate-pulse hover:bg-gold-antique/35'
+                  : 'border-cyan-500/50 bg-cyan-950/60 text-cyan-200 hover:border-cyan-400',
+            )}
+          >
+            {isMissionPaused
+              ? '☀ Paralisada!'
+              : isMissionReady
+                ? '✦ Coletar!'
+                : `⏳ ${missionCountdown.formatted}`}
+          </Link>
+        </>
+      )}
     </header>
   );
 }

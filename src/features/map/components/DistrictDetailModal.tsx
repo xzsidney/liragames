@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -7,50 +7,42 @@ import {
   CheckCircle2,
   Clock,
   Compass,
-  Crosshair,
   Eye,
   HelpCircle,
   Home,
   Loader2,
   MapPin,
   Navigation,
-  Play,
   Radar,
   ShieldAlert,
-  Sparkles,
   Sun,
 } from 'lucide-react';
 import {
   getDistrictAttributes,
   getFactionBlipColor,
 } from '@/features/character/model/radarMapping';
-import {
-  categorizeMission,
-  formatMissionRewardsSummary,
-} from '@/features/character/model/refugeVisuals';
 import type {
   ActiveIdleMissionResponse,
+  CharacterDetail,
   NightStatusResponse,
   RadarDistrictNode,
 } from '@/features/character/types/characterDetail';
 import { useTransitQuery } from '@/features/map/hooks/useMapActions';
-import {
-  formatInGameDuration,
-  getMissionInGameMinutesEstimate,
-  parseDistrictDifficultyEntries,
-} from '@/features/map/model/mapHelpers';
+import { parseDistrictDifficultyEntries } from '@/features/map/model/mapHelpers';
+import { MissionCard } from '@/features/missions/components/MissionCard';
+import { MissionFilterBar } from '@/features/missions/components/MissionFilterBar';
+import { useMissionFilters } from '@/features/missions/hooks/useMissionFilters';
 import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
 import { Button, buttonVariants } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
 
-type DistrictMissionFilter = 'ALL' | 'HUNT' | 'OPERATION';
-
 export interface DistrictDetailModalProps {
   open: boolean;
   onClose: () => void;
   characterId: string;
+  character?: CharacterDetail | null;
   zoneName: string;
   district: RadarDistrictNode | null;
   currentLocationId: string | null;
@@ -71,6 +63,7 @@ export function DistrictDetailModal({
   open,
   onClose,
   characterId,
+  character,
   zoneName,
   district,
   currentLocationId,
@@ -86,8 +79,6 @@ export function DistrictDetailModal({
   onOpenOperations,
   onOpenShelter,
 }: DistrictDetailModalProps) {
-  const [missionFilter, setMissionFilter] = useState<DistrictMissionFilter>('ALL');
-
   const isHere = Boolean(district && currentLocationId && district.id === currentLocationId);
   const isHaven = Boolean(district && havenLocationId && district.id === havenLocationId);
   const isRumor = district?.knownStatus === 'RUMOR';
@@ -114,17 +105,13 @@ export function DistrictDetailModal({
     [attrs.dificuldades],
   );
 
-  const districtMissions = useMemo(() => {
-    const raw = district?.missions ?? [];
-    return raw.filter((m) => categorizeMission(m.category) !== 'RECON');
-  }, [district]);
-
-  const filteredMissions = useMemo(() => {
-    if (missionFilter === 'ALL') return districtMissions;
-    return districtMissions.filter(
-      (m) => categorizeMission(m.category) === missionFilter,
-    );
-  }, [districtMissions, missionFilter]);
+  const {
+    categoryFilter,
+    setCategoryFilter,
+    pillarFilter,
+    setPillarFilter,
+    filteredMissions,
+  } = useMissionFilters(district?.missions ?? [], { excludeRecon: true });
 
   if (!district) return null;
 
@@ -498,31 +485,14 @@ export function DistrictDetailModal({
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
                     Operações no Bairro
                   </span>
-
-                  <div className="inline-flex rounded-lg border border-lead bg-charcoal p-0.5 gap-0.5">
-                    {(
-                      [
-                        { id: 'ALL', label: 'Todas' },
-                        { id: 'HUNT', label: 'Caçadas' },
-                        { id: 'OPERATION', label: 'Operações' },
-                      ] as const
-                    ).map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setMissionFilter(item.id)}
-                        className={cn(
-                          'rounded-md px-2.5 py-1 font-serif text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer',
-                          missionFilter === item.id
-                            ? 'bg-blood text-white'
-                            : 'text-parchment-muted hover:text-gold-bright',
-                        )}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
                 </div>
+
+                <MissionFilterBar
+                  categoryFilter={categoryFilter}
+                  onCategoryChange={setCategoryFilter}
+                  pillarFilter={pillarFilter}
+                  onPillarChange={setPillarFilter}
+                />
 
                 {(isDaytime || isSunHazard) && (
                   <AlertBanner variant="error" title="Sol Ativo (06:00)">
@@ -551,86 +521,23 @@ export function DistrictDetailModal({
                   <div className="rounded-xl border border-lead bg-charcoal/70 p-6 text-center space-y-1.5">
                     <ShieldAlert className="mx-auto h-5 w-5 text-parchment-muted" />
                     <p className="font-sans text-xs text-parchment-muted">
-                      Nenhuma missão desta categoria cadastrada neste bairro no momento.
+                      Nenhuma missão desta categoria ou pilar cadastrada neste bairro no momento.
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
-                    {filteredMissions.map((mission) => {
-                      const cat = categorizeMission(mission.category);
-                      const rewards = formatMissionRewardsSummary(mission.rewardsJson);
-                      const inGameMinutes = getMissionInGameMinutesEstimate(
-                        mission.baseDifficulty,
-                      );
-                      const isStartingThis = startingMissionId === mission.id;
-
-                      return (
-                        <div
-                          key={mission.id}
-                          className="rounded-xl border border-lead bg-charcoal/85 p-3.5 space-y-2.5 hover:border-gold-antique/45 transition-colors"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Badge variant={cat === 'HUNT' ? 'blood' : 'gold'}>
-                              <Crosshair className="h-3 w-3" />
-                              {cat === 'HUNT' ? 'Caçada' : 'Operação'}
-                            </Badge>
-                            <span className="font-mono text-[10.5px] text-parchment-muted">
-                              {mission.durationMinutes} min reais • ~
-                              {formatInGameDuration(inGameMinutes)} na noite • Dif.{' '}
-                              {mission.baseDifficulty}
-                            </span>
-                          </div>
-
-                          <div>
-                            <h4 className="font-serif text-sm font-bold text-gold-bright">
-                              {mission.title}
-                            </h4>
-                            <p className="mt-1 font-sans text-xs text-parchment-warm leading-relaxed">
-                              {mission.description}
-                            </p>
-                          </div>
-
-                          {rewards.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {rewards.map((r) => (
-                                <span
-                                  key={r}
-                                  className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-950/40 px-2 py-0.5 font-mono text-[10px] text-emerald-200"
-                                >
-                                  <Sparkles className="h-2.5 w-2.5" />
-                                  {r}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-
-                          <Button
-                            variant="blood"
-                            size="sm"
-                            onClick={() => onStartMission(mission.id)}
-                            disabled={
-                              Boolean(startingMissionId) ||
-                              Boolean(activeMission) ||
-                              isDaytime ||
-                              isSunHazard
-                            }
-                            className="w-full"
-                          >
-                            {isStartingThis ? (
-                              <>
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                Despachando...
-                              </>
-                            ) : (
-                              <>
-                                <Play className="h-3.5 w-3.5" />
-                                Despachar
-                              </>
-                            )}
-                          </Button>
-                        </div>
-                      );
-                    })}
+                  <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                    {filteredMissions.map((mission) => (
+                      <MissionCard
+                        key={mission.id}
+                        mission={mission}
+                        character={character}
+                        nightStatus={nightStatus}
+                        hasActiveMission={Boolean(activeMission)}
+                        isStartingThis={startingMissionId === mission.id}
+                        isAnyStarting={Boolean(startingMissionId)}
+                        onDispatch={onStartMission}
+                      />
+                    ))}
                   </div>
                 )}
               </div>

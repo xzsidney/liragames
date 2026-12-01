@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Compass,
@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
-  useAvailableMissionsQuery,
   useCharacterDetailQuery,
   useNightStatusQuery,
   useRadarLocationsQuery,
@@ -20,7 +19,6 @@ import {
   findLocationContext,
   slugifyZoneName,
 } from '@/features/character/model/radarMapping';
-import type { ResolveIdleMissionResponse } from '@/features/character/types/characterDetail';
 import { MapActiveMissionPill } from '@/features/map/components/MapActiveMissionPill';
 import { TemporaryShelterModal } from '@/features/map/components/TemporaryShelterModal';
 import {
@@ -28,24 +26,19 @@ import {
   NOCTURNA_ZONES,
 } from '@/features/map/data/nocturnaMapConfig';
 import { useIsPortrait } from '@/features/map/hooks/useIsPortrait';
-import {
-  useActiveMissionQuery,
-  useCancelIdleMissionMutation,
-  useResolveIdleMissionMutation,
-  useStartIdleMissionMutation,
-} from '@/features/map/hooks/useMapActions';
+import { useActiveMissionQuery } from '@/features/map/hooks/useMapActions';
 import { computeZoneDiscoveryStats } from '@/features/map/model/mapHelpers';
-import { RefugeOperationsModal } from '@/features/refuge/components/RefugeOperationsModal';
 import { GameShell } from '@/shared/layout/GameShell';
 import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button, buttonVariants } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 
-type MacroModal = 'operations' | 'shelter' | null;
+type MacroModal = 'shelter' | null;
 
 export default function MacroMapPage() {
   const { id: characterId = '' } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const isPortrait = useIsPortrait();
 
   const [activeModal, setActiveModal] = useState<MacroModal>(null);
@@ -53,25 +46,15 @@ export default function MacroMapPage() {
     variant: 'success' | 'error' | 'info';
     message: string;
   } | null>(null);
-  const [modalError, setModalError] = useState<string | null>(null);
-  const [startingMissionId, setStartingMissionId] = useState<string | null>(null);
-  const [lastResolvedMission, setLastResolvedMission] =
-    useState<ResolveIdleMissionResponse | null>(null);
 
   const characterQuery = useCharacterDetailQuery(characterId);
   const nightQuery = useNightStatusQuery(characterId);
   const radarQuery = useRadarLocationsQuery(characterId);
   const activeMissionQuery = useActiveMissionQuery(characterId);
-  const availableMissionsQuery = useAvailableMissionsQuery();
-
-  const startMissionMutation = useStartIdleMissionMutation(characterId);
-  const resolveMissionMutation = useResolveIdleMissionMutation(characterId);
-  const cancelMissionMutation = useCancelIdleMissionMutation(characterId);
 
   const zones = radarQuery.data ?? [];
   const nightStatus = nightQuery.data ?? null;
   const activeMission = activeMissionQuery.data ?? null;
-  const availableMissions = availableMissionsQuery.data ?? [];
   const character = characterQuery.data ?? null;
 
   const currentLocId =
@@ -106,56 +89,6 @@ export default function MacroMapPage() {
     }
     return { total, discovered };
   }, [zones]);
-
-  const handleStartMission = (missionId: string) => {
-    setModalError(null);
-    setLastResolvedMission(null);
-    setStartingMissionId(missionId);
-    startMissionMutation.mutate(missionId, {
-      onSuccess: () => {
-        setBanner({
-          variant: 'info',
-          message: 'Operação despachada nas sombras de Nocturna!',
-        });
-      },
-      onError: (err) => {
-        setModalError(extractApiError(err, 'Erro ao iniciar operação.'));
-      },
-      onSettled: () => {
-        setStartingMissionId(null);
-      },
-    });
-  };
-
-  const handleResolveMission = (activeMissionId: string) => {
-    setModalError(null);
-    resolveMissionMutation.mutate(activeMissionId, {
-      onSuccess: (res) => {
-        setLastResolvedMission(res);
-        setBanner({
-          variant: res.success ? 'success' : 'error',
-          message: res.success
-            ? `Operação "${res.report.title}" concluída!`
-            : `Operação "${res.report.title}" falhou.`,
-        });
-      },
-      onError: (err) => {
-        setModalError(extractApiError(err, 'Erro ao coletar operação.'));
-      },
-    });
-  };
-
-  const handleCancelMission = (activeMissionId: string) => {
-    setModalError(null);
-    cancelMissionMutation.mutate(activeMissionId, {
-      onSuccess: () => {
-        setBanner({ variant: 'info', message: 'Operação cancelada.' });
-      },
-      onError: (err) => {
-        setModalError(extractApiError(err, 'Erro ao cancelar operação.'));
-      },
-    });
-  };
 
   if (!characterId || characterQuery.isLoading) {
     return (
@@ -262,10 +195,7 @@ export default function MacroMapPage() {
           <MapActiveMissionPill
             characterId={characterId}
             mission={activeMission}
-            onOpenOperations={() => {
-              setModalError(null);
-              setActiveModal('operations');
-            }}
+            onOpenOperations={() => navigate(`/personagem/${characterId}/missao-ativa`)}
             onCountdownZero={() => void activeMissionQuery.refetch()}
           />
         </div>
@@ -379,24 +309,6 @@ export default function MacroMapPage() {
       </main>
 
       {/* Modais sob demanda */}
-      <RefugeOperationsModal
-        open={activeModal === 'operations'}
-        onClose={() => setActiveModal(null)}
-        activeMission={activeMission}
-        availableMissions={availableMissions}
-        isLoadingMissions={availableMissionsQuery.isLoading}
-        isDaytime={Boolean(nightStatus?.isDaytime)}
-        startingMissionId={startingMissionId}
-        isResolving={resolveMissionMutation.isPending}
-        isCancelling={cancelMissionMutation.isPending}
-        lastResolved={lastResolvedMission}
-        errorMessage={modalError}
-        onStartMission={handleStartMission}
-        onResolveMission={handleResolveMission}
-        onCancelMission={handleCancelMission}
-        onCountdownZero={() => void activeMissionQuery.refetch()}
-      />
-
       <TemporaryShelterModal
         open={activeModal === 'shelter'}
         onClose={() => setActiveModal(null)}

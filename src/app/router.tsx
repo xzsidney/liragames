@@ -19,6 +19,7 @@ const RefugePage = lazy(() => import('@/features/refuge/pages/RefugePage'));
 const MacroMapPage = lazy(() => import('@/features/map/pages/MacroMapPage'));
 const ZoneMapPage = lazy(() => import('@/features/map/pages/ZoneMapPage'));
 const CharacterSheetPage = lazy(() => import('@/features/sheet/pages/CharacterSheetPage'));
+const ActiveMissionPage = lazy(() => import('@/features/missions/pages/ActiveMissionPage'));
 const GmPortalPreviewPage = lazy(() => import('@/features/gm/pages/GmPortalPreviewPage'));
 const ComingSoonPage = lazy(() => import('@/features/placeholders/ComingSoonPage'));
 
@@ -98,6 +99,10 @@ export const router = createBrowserRouter([
           {
             path: '/personagem/:id/ficha',
             element: withSuspense(<CharacterSheetPage />),
+          },
+          {
+            path: '/personagem/:id/missao-ativa',
+            element: withSuspense(<ActiveMissionPage />),
           },
           {
             path: '/personagem/:id/cronicas',

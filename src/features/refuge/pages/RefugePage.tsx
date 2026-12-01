@@ -1,19 +1,17 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
   useActiveMissionQuery,
   useAvailableMissionsQuery,
   useAwakenNewNightMutation,
-  useCancelIdleMissionMutation,
   useCharacterActivitiesQuery,
   useCharacterDetailQuery,
   useConsumeBloodBagMutation,
   useHireRetainerMutation,
   useNightStatusQuery,
   useRadarLocationsQuery,
-  useResolveIdleMissionMutation,
   useReturnToHavenMutation,
   useStartIdleMissionMutation,
   useUpgradeHavenMutation,
@@ -24,10 +22,8 @@ import {
   extractHavenRetainers,
   resolveActiveRefugeVisualTier,
 } from '@/features/character/model/refugeVisuals';
-import type {
-  AwakenNewNightResponse,
-  ResolveIdleMissionResponse,
-} from '@/features/character/types/characterDetail';
+import type { AwakenNewNightResponse } from '@/features/character/types/characterDetail';
+import { useStartReconMutation } from '@/features/map/hooks/useMapActions';
 import { RefugeActionDock } from '@/features/refuge/components/RefugeActionDock';
 import { RefugeActiveMissionFloat } from '@/features/refuge/components/RefugeActiveMissionFloat';
 import { RefugeInfoCard } from '@/features/refuge/components/RefugeInfoCard';
@@ -47,6 +43,7 @@ type ActiveModal = 'rest' | 'upgrade' | 'operations' | 'mobility' | null;
 
 export default function RefugePage() {
   const { id: characterId = '' } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [banner, setBanner] = useState<{
@@ -58,8 +55,6 @@ export default function RefugePage() {
   const [upgradeSuccess, setUpgradeSuccess] = useState<string | null>(null);
   const [lastAwakenResult, setLastAwakenResult] =
     useState<AwakenNewNightResponse | null>(null);
-  const [lastResolvedMission, setLastResolvedMission] =
-    useState<ResolveIdleMissionResponse | null>(null);
   const [hiringRetainerId, setHiringRetainerId] = useState<string | null>(null);
   const [startingMissionId, setStartingMissionId] = useState<string | null>(null);
 
@@ -85,8 +80,7 @@ export default function RefugePage() {
   const consumeBloodMutation = useConsumeBloodBagMutation(characterId);
   const hireRetainerMutation = useHireRetainerMutation(characterId);
   const startMissionMutation = useStartIdleMissionMutation(characterId);
-  const resolveMissionMutation = useResolveIdleMissionMutation(characterId);
-  const cancelMissionMutation = useCancelIdleMissionMutation(characterId);
+  const startReconMutation = useStartReconMutation(characterId);
 
   const openModal = (modal: Exclude<ActiveModal, null>) => {
     setModalError(null);
@@ -272,14 +266,11 @@ export default function RefugePage() {
 
   const handleStartMission = (missionId: string) => {
     setModalError(null);
-    setLastResolvedMission(null);
     setStartingMissionId(missionId);
     startMissionMutation.mutate(missionId, {
       onSuccess: () => {
-        setBanner({
-          variant: 'info',
-          message: 'Operação despachada nas sombras de Nocturna!',
-        });
+        closeModal();
+        navigate(`/personagem/${characterId}/missao-ativa`);
       },
       onError: (err) => {
         setModalError(extractApiError(err, 'Erro ao iniciar operação.'));
@@ -290,37 +281,27 @@ export default function RefugePage() {
     });
   };
 
-  const handleResolveMission = (activeMissionId: string) => {
+  const handleStartRecon = (locationId: string) => {
     setModalError(null);
-    resolveMissionMutation.mutate(activeMissionId, {
-      onSuccess: (res) => {
-        setLastResolvedMission(res);
-        setBanner({
-          variant: res.success ? 'success' : 'error',
-          message: res.success
-            ? `Operação "${res.report.title}" concluída! Recompensas aplicadas.`
-            : `Operação "${res.report.title}" falhou.`,
-        });
+    startReconMutation.mutate(locationId, {
+      onSuccess: () => {
+        closeModal();
+        navigate(`/personagem/${characterId}/missao-ativa`);
       },
       onError: (err) => {
-        setModalError(extractApiError(err, 'Erro ao resolver operação.'));
+        setModalError(
+          extractApiError(err, 'Erro ao iniciar reconhecimento do bairro.'),
+        );
       },
     });
   };
 
-  const handleCancelMission = (activeMissionId: string) => {
-    setModalError(null);
-    cancelMissionMutation.mutate(activeMissionId, {
-      onSuccess: () => {
-        setBanner({
-          variant: 'info',
-          message: 'Operação interrompida e cancelada.',
-        });
-      },
-      onError: (err) => {
-        setModalError(extractApiError(err, 'Erro ao cancelar operação.'));
-      },
-    });
+  const handleOpenOperations = () => {
+    if (activeMission) {
+      navigate(`/personagem/${characterId}/missao-ativa`);
+      return;
+    }
+    openModal('operations');
   };
 
   const handleCountdownZero = () => {
@@ -375,7 +356,7 @@ export default function RefugePage() {
           {activeMission && (
             <RefugeActiveMissionFloat
               mission={activeMission}
-              onOpenOperations={() => openModal('operations')}
+              onOpenOperations={handleOpenOperations}
               onCountdownZero={handleCountdownZero}
             />
           )}
@@ -388,7 +369,7 @@ export default function RefugePage() {
             isAwayFromHaven={isAwayFromHaven}
             onOpenRest={() => openModal('rest')}
             onOpenUpgrade={() => openModal('upgrade')}
-            onOpenOperations={() => openModal('operations')}
+            onOpenOperations={handleOpenOperations}
             onOpenMobilityLog={() => openModal('mobility')}
           />
         </div>
@@ -399,7 +380,7 @@ export default function RefugePage() {
         {activeMission && (
           <RefugeActiveMissionFloat
             mission={activeMission}
-            onOpenOperations={() => openModal('operations')}
+            onOpenOperations={handleOpenOperations}
             onCountdownZero={handleCountdownZero}
           />
         )}
@@ -427,7 +408,7 @@ export default function RefugePage() {
           isAwayFromHaven={isAwayFromHaven}
           onOpenRest={() => openModal('rest')}
           onOpenUpgrade={() => openModal('upgrade')}
-          onOpenOperations={() => openModal('operations')}
+          onOpenOperations={handleOpenOperations}
           onOpenMobilityLog={() => openModal('mobility')}
         />
       </div>
@@ -468,19 +449,21 @@ export default function RefugePage() {
       <RefugeOperationsModal
         open={activeModal === 'operations'}
         onClose={closeModal}
+        characterId={characterId}
+        character={character}
+        nightStatus={nightStatus}
+        havenLocationId={havenLocId}
+        havenDistrictName={havenDistrictName}
+        isHavenRumor={havenCtx?.district.knownStatus === 'RUMOR'}
         activeMission={activeMission}
         availableMissions={availableMissions}
         isLoadingMissions={availableMissionsQuery.isLoading}
         isDaytime={Boolean(nightStatus?.isDaytime)}
         startingMissionId={startingMissionId}
-        isResolving={resolveMissionMutation.isPending}
-        isCancelling={cancelMissionMutation.isPending}
-        lastResolved={lastResolvedMission}
+        isStartingRecon={startReconMutation.isPending}
         errorMessage={modalError}
         onStartMission={handleStartMission}
-        onResolveMission={handleResolveMission}
-        onCancelMission={handleCancelMission}
-        onCountdownZero={handleCountdownZero}
+        onStartRecon={handleStartRecon}
       />
 
       <RefugeMobilityLogModal

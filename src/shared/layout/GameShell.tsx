@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  useActiveMissionQuery,
   useCharacterDetailQuery,
   useNightStatusQuery,
   useRadarLocationsQuery,
@@ -24,6 +25,7 @@ export function GameShell({
   const { data: character, isLoading: loadingChar } = useCharacterDetailQuery(characterId);
   const { data: nightStatus, isLoading: loadingNight } = useNightStatusQuery(characterId);
   const { data: zones = [] } = useRadarLocationsQuery(characterId);
+  const { data: activeMission = null } = useActiveMissionQuery(characterId);
 
   const currentLocId = nightStatus?.currentLocation?.id ?? character?.currentLocationId ?? null;
   const havenLocId =
@@ -53,6 +55,7 @@ export function GameShell({
         locationName={resolvedLocationName}
         zoneName={resolvedZoneName}
         zoneSlug={resolvedZoneSlug}
+        activeMission={activeMission}
         isLoading={loadingChar || loadingNight}
       />
 
