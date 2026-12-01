@@ -1,25 +1,13 @@
-import {
-  AlertTriangle,
-  Clock,
-  Dices,
-  Gift,
-  Layers,
-  Loader2,
-  Play,
-  Sun,
-} from 'lucide-react';
+import { Gift, Loader2, Lock, Sun } from 'lucide-react';
 import {
   categorizeMission,
   formatCurrencyBRL,
 } from '@/features/character/model/refugeVisuals';
 import type {
-  CharacterDetail,
   IdleMissionDefinition,
   NightStatusResponse,
 } from '@/features/character/types/characterDetail';
 import {
-  estimateCharacterPool,
-  formatNightClockFromMinutes,
   formatNightMinutesLabel,
   getMissionNightMinutes,
   inferMissionPillar,
@@ -28,273 +16,286 @@ import {
   type MissionPillar,
 } from '@/features/missions/model/missionHelpers';
 import { cn } from '@/shared/lib/cn';
-import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
 
-const PILLAR_META: Record<
-  MissionPillar,
-  { label: string; icon: string; badgeClass: string }
-> = {
-  FISICO: {
-    label: 'Físico',
-    icon: '💪',
-    badgeClass: 'border-amber-500/40 bg-amber-950/40 text-amber-200',
-  },
-  SOCIAL: {
-    label: 'Social',
-    icon: '🎭',
-    badgeClass: 'border-fuchsia-500/40 bg-fuchsia-950/40 text-fuchsia-200',
-  },
-  MENTAL: {
-    label: 'Mental',
-    icon: '🧠',
-    badgeClass: 'border-cyan-500/40 bg-cyan-950/40 text-cyan-200',
-  },
-  GERAL: {
-    label: 'Geral',
-    icon: '⚖️',
-    badgeClass: 'border-lead bg-charcoal text-parchment-muted',
-  },
+const PILLAR_LABELS: Record<MissionPillar, string> = {
+  FISICO: 'FÍSICO',
+  SOCIAL: 'SOCIAL',
+  MENTAL: 'MENTAL',
+  GERAL: 'GERAL',
 };
+
+function MissionCardArtwork({
+  category,
+  pillar,
+  isHighRisk,
+}: {
+  category: 'HUNT' | 'OPERATION' | 'RECON';
+  pillar: MissionPillar;
+  isHighRisk: boolean;
+}) {
+  if (category === 'RECON') {
+    return (
+      <div className="relative h-20 w-full overflow-hidden rounded-t-xl bg-gradient-to-br from-sky-950/90 via-slate-900 to-obsidian">
+        <svg
+          viewBox="0 0 240 80"
+          className="h-full w-full opacity-80"
+          aria-hidden="true"
+        >
+          <circle cx="120" cy="42" r="32" fill="none" stroke="#38bdf8" strokeOpacity="0.22" />
+          <circle cx="120" cy="42" r="20" fill="none" stroke="#38bdf8" strokeOpacity="0.35" />
+          <circle cx="120" cy="42" r="8" fill="none" stroke="#38bdf8" strokeOpacity="0.55" />
+          <line x1="120" y1="6" x2="120" y2="76" stroke="#38bdf8" strokeOpacity="0.18" />
+          <line x1="80" y1="42" x2="160" y2="42" stroke="#38bdf8" strokeOpacity="0.18" />
+          <circle cx="136" cy="28" r="2.5" fill="#facc15" />
+          <circle cx="106" cy="50" r="2" fill="#f87171" />
+          <circle cx="120" cy="42" r="2.5" fill="#38bdf8" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (category === 'HUNT') {
+    const isSocial = pillar === 'SOCIAL';
+    return (
+      <div
+        className={cn(
+          'relative h-20 w-full overflow-hidden rounded-t-xl bg-gradient-to-br',
+          isSocial
+            ? 'from-red-950/90 via-rose-950/45 to-obsidian'
+            : 'from-slate-900 via-zinc-900 to-obsidian',
+        )}
+      >
+        <svg
+          viewBox="0 0 240 80"
+          className="h-full w-full opacity-85"
+          aria-hidden="true"
+        >
+          {isSocial ? (
+            <>
+              <rect x="28" y="20" width="24" height="44" rx="12" fill="#09090b" fillOpacity="0.6" stroke="#3f3f46" strokeOpacity="0.5" />
+              <rect x="60" y="20" width="24" height="44" rx="12" fill="#09090b" fillOpacity="0.6" stroke="#3f3f46" strokeOpacity="0.5" />
+              <path d="M166 28 H186 L181 44 C180 48 172 48 171 44 Z" fill="#dc2626" fillOpacity="0.65" stroke="#f87171" strokeOpacity="0.7" />
+              <line x1="176" y1="47" x2="176" y2="62" stroke="#f87171" strokeOpacity="0.6" strokeWidth="1.5" />
+              <line x1="168" y1="62" x2="184" y2="62" stroke="#f87171" strokeOpacity="0.6" strokeWidth="1.5" />
+            </>
+          ) : (
+            <>
+              <rect x="0" y="54" width="240" height="26" fill="#09090b" fillOpacity="0.75" />
+              <rect x="44" y="10" width="38" height="48" fill="#18181b" stroke="#27272a" />
+              <polygon points="82,18 140,56 82,56" fill="#f59e0b" fillOpacity="0.18" />
+              <circle cx="80" cy="20" r="3" fill="#facc15" />
+            </>
+          )}
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        'relative h-20 w-full overflow-hidden rounded-t-xl bg-gradient-to-br',
+        isHighRisk
+          ? 'from-blood-deep/85 via-zinc-950 to-obsidian'
+          : 'from-zinc-900 via-stone-900/70 to-obsidian',
+      )}
+    >
+      <svg
+        viewBox="0 0 240 80"
+        className="h-full w-full opacity-85"
+        aria-hidden="true"
+      >
+        {isHighRisk ? (
+          <>
+            <line x1="58" y1="16" x2="58" y2="64" stroke="#ca8a04" strokeOpacity="0.45" />
+            <line x1="182" y1="16" x2="182" y2="64" stroke="#ca8a04" strokeOpacity="0.45" />
+            <circle cx="58" cy="18" r="2.5" fill="#facc15" />
+            <circle cx="182" cy="18" r="2.5" fill="#facc15" />
+            <rect x="102" y="22" width="36" height="40" rx="18" fill="#18181b" stroke="#ca8a04" strokeOpacity="0.55" />
+            <polygon points="120,30 128,42 120,54 112,42" fill="#dc2626" fillOpacity="0.8" />
+          </>
+        ) : (
+          <>
+            <rect x="30" y="18" width="94" height="44" rx="3" fill="#18181b" stroke="#3f3f46" strokeOpacity="0.65" />
+            <line x1="30" y1="32" x2="124" y2="32" stroke="#3f3f46" strokeOpacity="0.45" />
+            <line x1="30" y1="46" x2="124" y2="46" stroke="#3f3f46" strokeOpacity="0.45" />
+            <rect x="148" y="34" width="36" height="28" rx="4" fill="#18181b" stroke="#d4af37" strokeOpacity="0.6" />
+            <path d="M159 34 V29 H173 V34" fill="none" stroke="#d4af37" strokeOpacity="0.6" />
+            <circle cx="166" cy="48" r="2" fill="#facc15" />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+}
 
 export interface MissionCardProps {
   mission: IdleMissionDefinition;
-  character?: CharacterDetail | null;
   nightStatus?: NightStatusResponse | null;
+  isSelected?: boolean;
   hasActiveMission?: boolean;
   isStartingThis?: boolean;
   isAnyStarting?: boolean;
   isGlobalBadge?: boolean;
+  onSelect?: (mission: IdleMissionDefinition) => void;
   onDispatch: (missionId: string) => void;
 }
 
 export function MissionCard({
   mission,
-  character,
   nightStatus,
+  isSelected = false,
   hasActiveMission = false,
   isStartingThis = false,
   isAnyStarting = false,
   isGlobalBadge = false,
+  onSelect,
   onDispatch,
 }: MissionCardProps) {
   const category = categorizeMission(mission.category);
   const pillar = inferMissionPillar(mission);
-  const pillarMeta = PILLAR_META[pillar];
-
-  const actions = mission.Actions ?? [];
-  const stepCount = actions.length;
 
   const currentNightMinutes = nightStatus?.nightMinutesSpent ?? 0;
-  const currentHourLabel =
-    nightStatus?.currentHourFormatted ??
-    formatNightClockFromMinutes(currentNightMinutes);
   const missionNightMinutes = getMissionNightMinutes(mission.baseDifficulty);
-  const { endHourFormatted, crossesSunrise } = predictMissionEndHour(
+  const { crossesSunrise } = predictMissionEndHour(
     currentNightMinutes,
     missionNightMinutes,
   );
 
   const parsedRewards = parseMissionRewardsAndPenalties(mission);
-
   const isDaytime = Boolean(nightStatus?.isDaytime);
   const isSunHazard = Boolean(nightStatus?.isSunHazardActive);
-  const disabledReason = hasActiveMission
-    ? 'Você já possui uma operação ativa em andamento.'
-    : isSunHazard || isDaytime
-      ? 'Sol ativo (06:00): busque abrigo antes de despachar novas operações.'
-      : null;
+  const isBlockedByTimeOrState = hasActiveMission || isDaytime || isSunHazard;
+
+  const categoryLabel =
+    category === 'HUNT'
+      ? mission.durationMinutes <= 3 && missionNightMinutes <= 60
+        ? 'CAÇADA RÁPIDA'
+        : 'CAÇADA'
+      : category === 'RECON'
+        ? 'RECONHECIMENTO'
+        : mission.baseDifficulty >= 7
+          ? 'ALTO RISCO'
+          : 'OPERAÇÃO';
 
   return (
-    <article className="rounded-xl border border-lead bg-charcoal/85 p-3.5 sm:p-4 space-y-3 hover:border-gold-antique/50 transition-colors">
-      {/* Cabeçalho */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant={category === 'HUNT' ? 'blood' : 'gold'}>
-            {category === 'HUNT' ? '🩸 Caçada' : '⚔️ Operação'}
-          </Badge>
-
-          <span
-            className={cn(
-              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-sans text-[10.5px] font-semibold uppercase tracking-wider',
-              pillarMeta.badgeClass,
-            )}
-          >
-            <span aria-hidden="true">{pillarMeta.icon}</span>
-            {pillarMeta.label}
-          </span>
-
-          {isGlobalBadge && (
-            <span className="inline-flex items-center rounded-full border border-lead bg-obsidian/80 px-2 py-0.5 font-mono text-[10px] text-parchment-muted">
-              Global
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 font-mono text-[10.5px] text-parchment-muted">
-          <span className="rounded border border-gold-antique/35 bg-obsidian/80 px-1.5 py-0.5 text-gold-bright font-bold">
-            Dif. {mission.baseDifficulty}
-          </span>
-          {stepCount > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <Layers className="h-3 w-3 text-parchment-muted" aria-hidden="true" />
-              {stepCount} {stepCount === 1 ? 'etapa' : 'etapas'}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Título e Descrição */}
+    <article
+      onClick={() => onSelect?.(mission)}
+      className={cn(
+        'group flex flex-col justify-between rounded-xl border bg-charcoal/85 transition-all cursor-pointer overflow-hidden',
+        isSelected
+          ? 'border-gold-bright ring-1 ring-gold-bright/45 shadow-[0_0_24px_rgba(212,175,55,0.2)]'
+          : 'border-lead hover:border-gold-antique/55',
+      )}
+    >
       <div>
-        <h4 className="font-serif text-sm sm:text-base font-bold text-gold-bright leading-snug">
-          {mission.title}
-        </h4>
-        <p className="mt-1 font-sans text-xs text-parchment-warm leading-relaxed">
-          {mission.description}
-        </p>
-      </div>
+        {/* Arte Temática + Badge Superior */}
+        <div className="relative">
+          <MissionCardArtwork
+            category={category}
+            pillar={pillar}
+            isHighRisk={mission.baseDifficulty >= 7}
+          />
 
-      {/* Bloco de Requisitos & Parada do Personagem */}
-      {actions.length > 0 && (
-        <div className="rounded-lg border border-lead/80 bg-obsidian/70 p-2.5 space-y-1.5">
-          <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-parchment-muted">
-            <Dices className="h-3 w-3 text-gold-antique" aria-hidden="true" />
-            Testes &amp; Parada da Ficha
-          </span>
-          <div className="space-y-1">
-            {actions.map((action) => {
-              const pool = estimateCharacterPool(
-                character,
-                action.attributeReq,
-                action.skillReq,
-              );
-              const traitLabel = [pool.attrName, pool.skillName]
-                .filter(Boolean)
-                .join(' + ');
-              const targetDiff = action.difficulty || mission.baseDifficulty;
-              const isFavorable = pool.totalDice >= targetDiff + 2;
-              const isRisky = pool.totalDice < targetDiff;
-
-              return (
-                <div
-                  key={action.id}
-                  className="flex flex-wrap items-center justify-between gap-2 text-[11px]"
-                >
-                  <span className="font-sans text-parchment-warm truncate">
-                    <span className="font-mono text-[10px] text-parchment-muted mr-1">
-                      #{action.stepOrder}
-                    </span>
-                    {traitLabel || action.name}
-                  </span>
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold shrink-0',
-                      isFavorable
-                        ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-300'
-                        : isRisky
-                          ? 'border-red-500/45 bg-blood-deep/55 text-red-200'
-                          : 'border-gold-antique/45 bg-gold-antique/10 text-gold-bright',
-                    )}
-                    title={
-                      pool.attrName
-                        ? `${pool.attrName} (${pool.attrVal})${pool.skillName ? ` + ${pool.skillName} (${pool.skillVal})` : ''} vs Dif. ${targetDiff}`
-                        : `Parada estimada vs Dif. ${targetDiff}`
-                    }
-                  >
-                    Sua parada: {pool.totalDice} {pool.totalDice === 1 ? 'dado' : 'dados'}
-                    <span className="opacity-75">• Dif. {targetDiff}</span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Faixa de Tempo & Sol */}
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-lead/70 bg-obsidian/55 px-2.5 py-1.5 font-mono text-[10.5px] text-parchment-muted">
-          <span className="inline-flex items-center gap-1.5 text-parchment">
-            <Clock className="h-3 w-3 text-cyan-300" aria-hidden="true" />
-            {mission.durationMinutes} min reais • +
-            {formatNightMinutesLabel(missionNightMinutes)} na noite
-          </span>
-          <span
-            className={cn(
-              'font-bold',
-              crossesSunrise ? 'text-amber-300' : 'text-parchment-warm',
+          <div className="absolute top-2 right-2 flex items-center gap-1">
+            {isGlobalBadge && (
+              <span className="rounded-full border border-lead bg-obsidian/90 px-2 py-0.5 font-mono text-[9.5px] text-parchment-muted">
+                Global
+              </span>
             )}
-          >
-            {currentHourLabel} → {endHourFormatted}
-          </span>
+            {crossesSunrise ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-obsidian/90 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                <Sun className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                Risco Solar
+              </span>
+            ) : (
+              <span className="rounded-full border border-lead bg-obsidian/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-parchment">
+                Dif. {mission.baseDifficulty} • {mission.durationMinutes} min
+              </span>
+            )}
+          </div>
+
+          <div className="absolute bottom-2 left-2.5">
+            <span className="inline-flex items-center rounded border border-lead/80 bg-obsidian/90 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-parchment-warm">
+              {categoryLabel} • {PILLAR_LABELS[pillar]}
+            </span>
+          </div>
         </div>
 
-        {crossesSunrise && (
-          <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-950/35 px-2.5 py-1.5 font-sans text-[11px] font-semibold text-amber-200">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-            <Sun className="h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden="true" />
-            <span>⚠ Risco Solar: atinge 06:00!</span>
+        {/* Corpo Compacto */}
+        <div className="p-3 space-y-2">
+          <div>
+            <h4 className="font-serif text-sm font-bold uppercase tracking-wide text-gold-bright leading-snug line-clamp-1">
+              {mission.title}
+            </h4>
+            <p className="mt-1 font-sans text-xs text-parchment-muted leading-relaxed line-clamp-2">
+              {mission.description}
+            </p>
           </div>
-        )}
+
+          {/* Pills de Recompensa */}
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {parsedRewards.hunger < 0 && (
+              <span className="inline-flex items-center rounded-md border border-red-500/45 bg-blood-deep/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-200">
+                🩸 {parsedRewards.hunger} Fome
+              </span>
+            )}
+            {parsedRewards.money > 0 && (
+              <span className="inline-flex items-center rounded-md border border-gold-antique/45 bg-gold-antique/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-gold-bright">
+                +{formatCurrencyBRL(parsedRewards.money)}
+              </span>
+            )}
+            {parsedRewards.exp > 0 && (
+              <span className="inline-flex items-center rounded-md border border-emerald-500/35 bg-emerald-950/45 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-200">
+                ✦ +{parsedRewards.exp} XP
+              </span>
+            )}
+            {parsedRewards.hasEquipmentDrop && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/40 bg-cyan-950/45 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-200">
+                <Gift className="h-2.5 w-2.5" aria-hidden="true" />
+                Relíquia / Item
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Faixa de Recompensas Estimadas */}
-      {(parsedRewards.exp > 0 ||
-        parsedRewards.money > 0 ||
-        parsedRewards.hunger < 0 ||
-        parsedRewards.hasEquipmentDrop) && (
-        <div className="flex flex-wrap gap-1.5">
-          {parsedRewards.exp > 0 && (
-            <span className="inline-flex items-center rounded-md border border-emerald-500/35 bg-emerald-950/40 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-200">
-              +{parsedRewards.exp} XP
-            </span>
+      {/* Rodapé de Despacho Rápido */}
+      <div className="px-3 pb-3">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDispatch(mission.id);
+          }}
+          disabled={Boolean(isAnyStarting || isBlockedByTimeOrState)}
+          className={cn(
+            'w-full inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-serif text-[10.5px] font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none',
+            crossesSunrise
+              ? 'border-amber-500/40 bg-obsidian/90 text-amber-200 hover:border-amber-400 hover:bg-amber-950/35'
+              : 'border-gold-antique/45 bg-obsidian/80 text-gold-bright hover:border-gold-bright hover:bg-gold-antique/15',
           )}
-          {parsedRewards.money > 0 && (
-            <span className="inline-flex items-center rounded-md border border-gold-antique/40 bg-gold-antique/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-gold-bright">
-              +{formatCurrencyBRL(parsedRewards.money)}
-            </span>
-          )}
-          {parsedRewards.hunger < 0 && (
-            <span className="inline-flex items-center rounded-md border border-red-500/40 bg-blood-deep/55 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-200">
-              {parsedRewards.hunger} Fome
-            </span>
-          )}
-          {parsedRewards.hasEquipmentDrop && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/40 bg-cyan-950/40 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-200">
-              <Gift className="h-3 w-3" aria-hidden="true" />
-              Possível Item
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Botão de Ação */}
-      <div className="space-y-1">
-        <Button
-          variant="blood"
-          size="sm"
-          onClick={() => onDispatch(mission.id)}
-          disabled={Boolean(isAnyStarting || disabledReason)}
-          title={disabledReason ?? 'Despachar operação nas sombras'}
-          className="w-full"
         >
           {isStartingThis ? (
             <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3 w-3 animate-spin" />
               Despachando...
+            </>
+          ) : isDaytime || isSunHazard ? (
+            <>
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Sol Ativo (06:00)
+            </>
+          ) : crossesSunrise ? (
+            <>
+              ⚠ Exige +{formatNightMinutesLabel(missionNightMinutes)} (Passa das 06:00)
             </>
           ) : (
             <>
-              <Play className="h-3.5 w-3.5" />
-              ▶ Despachar
+              Despachar • +{formatNightMinutesLabel(missionNightMinutes)} na noite
             </>
           )}
-        </Button>
-        {disabledReason && (
-          <p className="text-center font-sans text-[10.5px] text-amber-200/90">
-            {disabledReason}
-          </p>
-        )}
+        </button>
       </div>
     </article>
   );

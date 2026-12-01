@@ -447,7 +447,6 @@ export default function ZoneMapPage() {
         open={activeModal === 'district'}
         onClose={handleCloseDistrictModal}
         characterId={characterId}
-        character={character}
         zoneName={radarZone?.name ?? zoneConfig.name}
         district={selectedDistrict}
         currentLocationId={currentLocId}

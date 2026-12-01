@@ -1,8 +1,11 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Compass,
+  Droplet,
   ExternalLink,
   Loader2,
+  Moon,
   Radar,
   ShieldAlert,
   Sun,
@@ -15,6 +18,7 @@ import type {
 } from '@/features/character/types/characterDetail';
 import { MissionCard } from '@/features/missions/components/MissionCard';
 import { MissionFilterBar } from '@/features/missions/components/MissionFilterBar';
+import { MissionTacticalDossier } from '@/features/missions/components/MissionTacticalDossier';
 import { useMissionFilters } from '@/features/missions/hooks/useMissionFilters';
 import { splitMissionsByLocation } from '@/features/missions/model/missionHelpers';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
@@ -60,6 +64,8 @@ export function RefugeOperationsModal({
   onStartMission,
   onStartRecon,
 }: RefugeOperationsModalProps) {
+  const [selectedMissionId, setSelectedMissionId] = useState<string | null>(null);
+
   const { local: localMissions, global: globalMissions } = splitMissionsByLocation(
     availableMissions,
     havenLocationId,
@@ -73,20 +79,51 @@ export function RefugeOperationsModal({
     setCategoryFilter,
     pillarFilter,
     setPillarFilter,
+    counts,
     filteredMissions,
-  } = useMissionFilters(scopedMissions, { excludeRecon: true });
+  } = useMissionFilters(scopedMissions, { excludeRecon: false });
+
+  useEffect(() => {
+    if (filteredMissions.length === 0) {
+      setSelectedMissionId(null);
+      return;
+    }
+    const stillVisible = filteredMissions.some((m) => m.id === selectedMissionId);
+    if (!stillVisible) {
+      setSelectedMissionId(filteredMissions[0].id);
+    }
+  }, [filteredMissions, selectedMissionId]);
+
+  const selectedMission = useMemo(
+    () => filteredMissions.find((m) => m.id === selectedMissionId) ?? null,
+    [filteredMissions, selectedMissionId],
+  );
 
   const districtLabel = havenDistrictName || 'seu Bairro';
   const showRumorReconPrompt =
     isHavenRumor && localMissions.length === 0 && Boolean(havenLocationId);
+
+  const miniHud = (
+    <div className="inline-flex items-center gap-2.5 rounded-full border border-lead bg-charcoal/90 px-3 py-1 font-mono text-[11px] font-semibold">
+      <span className="inline-flex items-center gap-1 text-gold-bright">
+        <Moon className="h-3 w-3" aria-hidden="true" />
+        {nightStatus?.currentHourFormatted ?? '20:00'} / 06:00
+      </span>
+      <span className="h-3 w-px bg-lead" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1 text-red-300">
+        <Droplet className="h-3 w-3 text-red-400" aria-hidden="true" />
+        {character?.hunger ?? 1}/5
+      </span>
+    </div>
+  );
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={`Operações em ${districtLabel}`}
-      description="Despache caçadas e incursões locais a partir do seu Refúgio."
-      className="max-w-3xl"
+      description="Despache caçadas noturnas, incursões por recursos e reconhecimento territorial a partir do seu Refúgio."
+      className="max-w-5xl"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2 w-full">
           <Link
@@ -95,7 +132,7 @@ export function RefugeOperationsModal({
             className={buttonVariants({ variant: 'gold', size: 'md' })}
           >
             <Compass className="h-4 w-4" aria-hidden="true" />
-            🗺️ Explorar Outros Bairros no Mapa
+            Explorar Outros Bairros
           </Link>
           <Button variant="outline" size="md" onClick={onClose}>
             Fechar
@@ -125,7 +162,7 @@ export function RefugeOperationsModal({
             </Link>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {(isDaytime || nightStatus?.isSunHazardActive) && (
               <AlertBanner variant="error" title="Sol Ativo (06:00)">
                 <span className="inline-flex items-center gap-1.5">
@@ -135,23 +172,18 @@ export function RefugeOperationsModal({
               </AlertBanner>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10.5px] uppercase tracking-widest text-gold-antique">
-                {localMissions.length}{' '}
-                {localMissions.length === 1 ? 'operação local' : 'operações locais'} em{' '}
-                {districtLabel}
-              </span>
-            </div>
-
             <MissionFilterBar
               categoryFilter={categoryFilter}
               onCategoryChange={setCategoryFilter}
               pillarFilter={pillarFilter}
               onPillarChange={setPillarFilter}
+              counts={counts}
+              showReconTab={counts.RECON > 0}
+              rightSlot={miniHud}
             />
 
             {isLoadingMissions ? (
-              <div className="flex items-center justify-center py-10 text-parchment-muted gap-2">
+              <div className="flex items-center justify-center py-12 text-parchment-muted gap-2">
                 <Loader2 className="h-5 w-5 animate-spin text-gold-bright" />
                 <span className="font-sans text-xs">
                   Consultando oportunidades em {districtLabel}...
@@ -175,7 +207,11 @@ export function RefugeOperationsModal({
                     variant="gold"
                     size="md"
                     onClick={() => onStartRecon(havenLocationId)}
-                    disabled={isStartingRecon || isDaytime || Boolean(nightStatus?.isSunHazardActive)}
+                    disabled={
+                      isStartingRecon ||
+                      isDaytime ||
+                      Boolean(nightStatus?.isSunHazardActive)
+                    }
                   >
                     {isStartingRecon ? (
                       <>
@@ -192,7 +228,7 @@ export function RefugeOperationsModal({
                 )}
               </div>
             ) : filteredMissions.length === 0 ? (
-              <div className="rounded-xl border border-lead bg-obsidian/80 p-6 text-center space-y-2">
+              <div className="rounded-xl border border-lead bg-obsidian/80 p-8 text-center space-y-2">
                 <ShieldAlert className="mx-auto h-6 w-6 text-parchment-muted" />
                 <p className="font-sans text-xs text-parchment-muted">
                   Nenhuma operação disponível para os filtros selecionados em{' '}
@@ -200,20 +236,53 @@ export function RefugeOperationsModal({
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[54vh] overflow-y-auto pr-1">
-                {filteredMissions.map((mission) => (
-                  <MissionCard
-                    key={mission.id}
-                    mission={mission}
+              /* Layout Master-Detail em 2 Colunas */
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {/* Coluna Esquerda: Grid 2x2 de Contratos */}
+                <div className="lg:col-span-7 space-y-2">
+                  <div>
+                    <h3 className="font-serif text-xs font-bold uppercase tracking-wider text-parchment">
+                      Contratos &amp; Alvos Disponíveis no Bairro
+                    </h3>
+                    <p className="font-sans text-[11px] text-parchment-muted">
+                      Selecione um card para inspecionar o Dossiê Tático ou despache
+                      diretamente.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[54vh] overflow-y-auto pr-1">
+                    {filteredMissions.map((mission) => (
+                      <MissionCard
+                        key={mission.id}
+                        mission={mission}
+                        nightStatus={nightStatus}
+                        isSelected={selectedMission?.id === mission.id}
+                        hasActiveMission={Boolean(activeMission)}
+                        isStartingThis={startingMissionId === mission.id}
+                        isAnyStarting={Boolean(startingMissionId)}
+                        isGlobalBadge={mission.locationId === null}
+                        onSelect={(m) => setSelectedMissionId(m.id)}
+                        onDispatch={onStartMission}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Coluna Direita: Dossiê Tático */}
+                <div className="lg:col-span-5 lg:sticky lg:top-2">
+                  <MissionTacticalDossier
+                    mission={selectedMission}
                     character={character}
                     nightStatus={nightStatus}
                     hasActiveMission={Boolean(activeMission)}
-                    isStartingThis={startingMissionId === mission.id}
+                    isStartingThis={
+                      Boolean(selectedMission) &&
+                      startingMissionId === selectedMission?.id
+                    }
                     isAnyStarting={Boolean(startingMissionId)}
-                    isGlobalBadge={mission.locationId === null}
                     onDispatch={onStartMission}
                   />
-                ))}
+                </div>
               </div>
             )}
           </div>

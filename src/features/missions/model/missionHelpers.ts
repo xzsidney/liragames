@@ -2,6 +2,7 @@ import { parseJsonSafe } from '@/features/character/model/refugeVisuals';
 import type {
   CharacterDetail,
   IdleMissionDefinition,
+  MissionIdleAction,
   MissionPenalties,
   MissionRewards,
 } from '@/features/character/types/characterDetail';
@@ -61,8 +62,15 @@ export function predictMissionEndHour(
   };
 }
 
+export function sortMissionActions(
+  actions?: MissionIdleAction[] | null,
+): MissionIdleAction[] {
+  if (!actions || actions.length === 0) return [];
+  return [...actions].sort((a, b) => (a.stepOrder ?? 0) - (b.stepOrder ?? 0));
+}
+
 export function inferMissionPillar(mission: IdleMissionDefinition): MissionPillar {
-  const actions = mission.Actions ?? [];
+  const actions = sortMissionActions(mission.Actions);
   for (const action of actions) {
     const attr = normalizeTraitName(action.attributeReq);
     if (!attr) continue;
@@ -71,6 +79,27 @@ export function inferMissionPillar(mission: IdleMissionDefinition): MissionPilla
     if (MENTAL_ATTRS.has(attr)) return 'MENTAL';
   }
   return 'GERAL';
+}
+
+export interface PoolConfidenceMeta {
+  label: string;
+  tone: 'very-high' | 'high' | 'balanced' | 'risky';
+}
+
+export function getPoolConfidenceMeta(
+  totalDice: number,
+  difficulty: number,
+): PoolConfidenceMeta {
+  if (totalDice >= difficulty + 4) {
+    return { label: 'Chance Muito Alta', tone: 'very-high' };
+  }
+  if (totalDice >= difficulty + 2) {
+    return { label: 'Chance Alta', tone: 'high' };
+  }
+  if (totalDice >= difficulty) {
+    return { label: 'Equilibrada', tone: 'balanced' };
+  }
+  return { label: 'Arriscada', tone: 'risky' };
 }
 
 export interface EstimatedCharacterPool {

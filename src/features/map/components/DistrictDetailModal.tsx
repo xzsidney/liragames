@@ -23,7 +23,6 @@ import {
 } from '@/features/character/model/radarMapping';
 import type {
   ActiveIdleMissionResponse,
-  CharacterDetail,
   NightStatusResponse,
   RadarDistrictNode,
 } from '@/features/character/types/characterDetail';
@@ -42,7 +41,6 @@ export interface DistrictDetailModalProps {
   open: boolean;
   onClose: () => void;
   characterId: string;
-  character?: CharacterDetail | null;
   zoneName: string;
   district: RadarDistrictNode | null;
   currentLocationId: string | null;
@@ -63,7 +61,6 @@ export function DistrictDetailModal({
   open,
   onClose,
   characterId,
-  character,
   zoneName,
   district,
   currentLocationId,
@@ -110,6 +107,7 @@ export function DistrictDetailModal({
     setCategoryFilter,
     pillarFilter,
     setPillarFilter,
+    counts,
     filteredMissions,
   } = useMissionFilters(district?.missions ?? [], { excludeRecon: true });
 
@@ -492,6 +490,7 @@ export function DistrictDetailModal({
                   onCategoryChange={setCategoryFilter}
                   pillarFilter={pillarFilter}
                   onPillarChange={setPillarFilter}
+                  counts={counts}
                 />
 
                 {(isDaytime || isSunHazard) && (
@@ -525,12 +524,11 @@ export function DistrictDetailModal({
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
                     {filteredMissions.map((mission) => (
                       <MissionCard
                         key={mission.id}
                         mission={mission}
-                        character={character}
                         nightStatus={nightStatus}
                         hasActiveMission={Boolean(activeMission)}
                         isStartingThis={startingMissionId === mission.id}
