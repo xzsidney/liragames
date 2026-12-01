@@ -6,6 +6,7 @@ import type {
   ActiveMissionTimelineStep,
   CharacterDetail,
   NightStatusResponse,
+  WeatherType,
 } from '@/features/character/types/characterDetail';
 import {
   resolveActorArchetype,
@@ -14,6 +15,37 @@ import {
   type CheckpointEntityType,
 } from '@/features/missions/model/missionHelpers';
 import { cn } from '@/shared/lib/cn';
+
+const NIGHT_WEATHER_LIST: WeatherType[] = [
+  'rain',
+  'storm',
+  'heavy_wind',
+  'falling_leaves',
+  'fog',
+  'snow',
+  'clear_night',
+];
+
+const WEATHER_BADGE_META: Record<WeatherType, { icon: string; label: string }> = {
+  rain: { icon: '🌧', label: 'Garoa' },
+  storm: { icon: '⛈', label: 'Tempestade' },
+  heavy_wind: { icon: '💨', label: 'Vento Forte' },
+  falling_leaves: { icon: '🍃', label: 'Folhas ao Vento' },
+  fog: { icon: '🌫', label: 'Neblina' },
+  snow: { icon: '❄', label: 'Neve' },
+  clear_night: { icon: '🌙', label: 'Noite Limpa' },
+  sunny: { icon: '☀', label: 'Sol' },
+  overcast_day: { icon: '☁', label: 'Nublado' },
+};
+
+function resolveFallbackWeather(missionId: string, isDaytime: boolean): WeatherType {
+  if (isDaytime) return 'sunny';
+  let hash = 0;
+  for (let i = 0; i < missionId.length; i++) {
+    hash = (hash * 31 + missionId.charCodeAt(i)) >>> 0;
+  }
+  return NIGHT_WEATHER_LIST[hash % NIGHT_WEATHER_LIST.length];
+}
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -36,6 +68,174 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function drawBuildingEntity(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  groundY: number,
+  stageWidth: number,
+  frameTick: number,
+  label: string,
+  doorOpen: boolean,
+  insideActive: boolean,
+) {
+  if (x < -110 || x > stageWidth + 160) return;
+
+  const bw = 92;
+  const bh = 126;
+  const left = x - bw / 2;
+  const top = groundY - bh;
+
+  ctx.save();
+
+  // Corpo escuro texturizado da fachada
+  ctx.fillStyle = '#11131b';
+  ctx.fillRect(left, top, bw, bh);
+  ctx.strokeStyle = 'rgba(201, 168, 76, 0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(left, top, bw, bh);
+
+  // Cornija do topo
+  ctx.fillStyle = '#1b1f2d';
+  ctx.fillRect(left - 3, top - 6, bw + 6, 7);
+
+  // Letreiro neon no topo
+  const signW = Math.min(bw - 10, Math.max(44, label.length * 7.5 + 14));
+  const signX = x - signW / 2;
+  const signY = top + 8;
+  ctx.fillStyle = 'rgba(9, 10, 15, 0.94)';
+  ctx.strokeStyle = insideActive ? '#f59e0b' : '#c9a84c';
+  ctx.lineWidth = 1.2;
+  drawRoundedRect(ctx, signX, signY, signW, 16, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = 'bold 9px Cinzel, serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = insideActive ? '#fde68a' : '#e5c76b';
+  ctx.fillText(label.slice(0, 11), x, signY + 11.5);
+
+  // 2 fileiras de janelas retangulares iluminadas
+  const winCols = [left + 14, left + 39, left + 64];
+  const winRows = [top + 34, top + 60];
+  for (let r = 0; r < winRows.length; r++) {
+    for (let c = 0; c < winCols.length; c++) {
+      const isPulseWin = insideActive && r === 0 && c === 1;
+      const pulseAlpha = isPulseWin ? 0.55 + Math.sin(frameTick * 0.2) * 0.35 : 0.22;
+      ctx.fillStyle = isPulseWin
+        ? `rgba(251, 191, 36, ${pulseAlpha})`
+        : (r + c) % 2 === 0
+          ? 'rgba(229, 199, 107, 0.2)'
+          : 'rgba(148, 163, 184, 0.14)';
+      ctx.fillRect(winCols[c], winRows[r], 14, 16);
+      ctx.strokeStyle = 'rgba(201, 168, 76, 0.22)';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(winCols[c], winRows[r], 14, 16);
+    }
+  }
+
+  // Porta central na altura do chão
+  const doorW = 22;
+  const doorH = 36;
+  const doorX = x - doorW / 2;
+  const doorY = groundY - doorH;
+
+  if (doorOpen) {
+    const glow = ctx.createRadialGradient(x, doorY + doorH / 2, 2, x, doorY + doorH / 2, 34);
+    glow.addColorStop(0, 'rgba(251, 191, 36, 0.65)');
+    glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, doorY + doorH / 2, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.78)';
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    // Folha da porta aberta para dentro
+    ctx.fillStyle = '#090a0f';
+    ctx.fillRect(doorX, doorY, 6, doorH);
+  } else {
+    ctx.fillStyle = '#1c1816';
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    ctx.fillStyle = '#d4af37';
+    ctx.beginPath();
+    ctx.arc(doorX + doorW - 5, doorY + doorH / 2, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = 'rgba(201, 168, 76, 0.42)';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(doorX, doorY, doorW, doorH);
+
+  ctx.restore();
+}
+
+function drawInformantEntity(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  groundY: number,
+  stageWidth: number,
+  frameTick: number,
+  isInteracting: boolean,
+  dialogueSnippet?: string,
+) {
+  if (x < -120 || x > stageWidth + 160) return;
+
+  ctx.save();
+  // Boneco estilizado (proporção igual aos demais NPCs)
+  ctx.fillStyle = isInteracting ? '#e2e8f0' : '#94a3b8';
+  ctx.beginPath();
+  ctx.arc(x, groundY - 54, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sobretudo discreto cinza-dourado
+  ctx.fillStyle = isInteracting ? '#475569' : '#334155';
+  ctx.fillRect(x - 8, groundY - 44, 16, 29);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(x - 6, groundY - 15, 5, 15);
+  ctx.fillRect(x + 1, groundY - 15, 5, 15);
+
+  // Balão de fala vetorial acima do NPC quando interagindo
+  if (isInteracting) {
+    const snippet = dialogueSnippet
+      ? dialogueSnippet.length > 34
+        ? `${dialogueSnippet.slice(0, 32)}…`
+        : dialogueSnippet
+      : '';
+    const dotCount = (Math.floor(frameTick / 18) % 3) + 1;
+    const dots = '• '.repeat(dotCount).trim();
+    const bubbleText = snippet || dots;
+
+    ctx.font = '10px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    const textW = ctx.measureText(bubbleText).width;
+    const bw = Math.max(54, textW + 20);
+    const bh = 22;
+    const bx = Math.min(stageWidth - bw / 2 - 8, Math.max(bw / 2 + 8, x));
+    const by = groundY - 90;
+
+    ctx.fillStyle = 'rgba(14, 16, 24, 0.94)';
+    ctx.strokeStyle = 'rgba(201, 168, 76, 0.75)';
+    ctx.lineWidth = 1.2;
+    drawRoundedRect(ctx, bx - bw / 2, by - bh, bw, bh, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pontinha do balão
+    ctx.fillStyle = 'rgba(14, 16, 24, 0.94)';
+    ctx.beginPath();
+    ctx.moveTo(x - 4, by);
+    ctx.lineTo(x + 4, by);
+    ctx.lineTo(x, by + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(bubbleText, bx, by - 7.5);
+  }
+
+  ctx.restore();
+}
+
 function drawCheckpointEntity(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -44,7 +244,37 @@ function drawCheckpointEntity(
   frameTick: number,
   type: CheckpointEntityType,
   isInteracting: boolean,
+  buildingLabel: string,
+  doorOpen: boolean,
+  insideActive: boolean,
+  dialogueSnippet?: string,
 ) {
+  if (type === 'building') {
+    drawBuildingEntity(
+      ctx,
+      x,
+      groundY,
+      stageWidth,
+      frameTick,
+      buildingLabel,
+      doorOpen,
+      insideActive,
+    );
+    return;
+  }
+  if (type === 'informant') {
+    drawInformantEntity(
+      ctx,
+      x,
+      groundY,
+      stageWidth,
+      frameTick,
+      isInteracting,
+      dialogueSnippet,
+    );
+    return;
+  }
+
   if (x < -80 || x > stageWidth + 160) return;
 
   ctx.save();
@@ -92,12 +322,18 @@ function drawSupernaturalActor(
   archetype: ActorArchetype,
   isActing: boolean,
   isPaused: boolean,
+  alpha = 1,
+  windStrength = 0,
 ) {
+  if (alpha <= 0.02) return;
+
   const speed = isPaused ? 0 : isActing ? 0.1 : 0.26;
   const bob = isPaused ? 0 : Math.sin(frameTick * speed) * (isActing ? 1.5 : 3.5);
   const stride = isPaused ? 0 : isActing ? 2 : Math.sin(frameTick * 0.26) * 8;
+  const capeFlutter = windStrength > 0 ? Math.sin(frameTick * 0.35) * 6 + windStrength * 10 : 0;
 
   ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
   if (archetype === 'vampire') {
     const aura = ctx.createRadialGradient(x, groundY - 38, 4, x, groundY - 38, 46);
@@ -108,11 +344,11 @@ function drawSupernaturalActor(
     ctx.arc(x, groundY - 38, 46, 0, Math.PI * 2);
     ctx.fill();
 
-    // Capa esvoaçante
+    // Capa esvoaçante (reage ao vento forte!)
     ctx.fillStyle = '#450a0e';
     ctx.beginPath();
     ctx.moveTo(x - 4, groundY - 48 + bob);
-    ctx.lineTo(x - 28 - Math.abs(stride), groundY - 10);
+    ctx.lineTo(x - 28 - Math.abs(stride) - capeFlutter, groundY - 10 - windStrength * 4);
     ctx.lineTo(x + 4, groundY - 12);
     ctx.closePath();
     ctx.fill();
@@ -230,12 +466,22 @@ export function MissionLiveStageCanvas({
 
   const isPaused = Boolean(mission.isPausedBySunHazard);
   const isReady = Boolean(mission.readyToResolve) || (!isPaused && countdown.isExpired);
+  const isDaytime = Boolean(nightStatus?.isDaytime);
 
   const archetype = resolveActorArchetype(character);
-  const checkpointType = resolveCheckpointEntityType(
-    mission.DefinitionMissionIdle?.category,
-    mission.DefinitionMissionIdle?.baseDifficulty,
-  );
+  const checkpointType: CheckpointEntityType =
+    activeStep?.entityType ??
+    resolveCheckpointEntityType(
+      mission.DefinitionMissionIdle?.category,
+      mission.DefinitionMissionIdle?.baseDifficulty,
+    );
+  const buildingLabel = activeStep?.buildingLabel ?? 'PRÉDIO';
+  const dialogueSnippet = activeStep?.dialogueSnippet;
+  const isStepCompleted = activeStep?.status === 'COMPLETED';
+
+  const resolvedWeather: WeatherType =
+    mission.currentReport?.weather ?? resolveFallbackWeather(mission.id, isDaytime);
+  const weatherMeta = WEATHER_BADGE_META[resolvedWeather] ?? WEATHER_BADGE_META.rain;
 
   const title =
     mission.currentReport?.title ??
@@ -249,6 +495,10 @@ export function MissionLiveStageCanvas({
   const simStateRef = useRef({
     archetype,
     checkpointType,
+    buildingLabel,
+    dialogueSnippet,
+    isStepCompleted,
+    weather: resolvedWeather,
     isPaused,
     isReady,
     burstLabel: '',
@@ -263,11 +513,16 @@ export function MissionLiveStageCanvas({
       burstLabel = '☀ CONGELADA PELO SOL';
       burstTone = 'blood';
     } else if (activeStep?.status === 'COMPLETED') {
-      const succ = activeStep.successes ?? 0;
-      burstLabel = activeStep.passed
-        ? `✓ SUCESSO (${succ} ${succ === 1 ? 'SUCESSO' : 'SUCESSOS'})`
-        : `✕ FALHA (${succ} ${succ === 1 ? 'SUCESSO' : 'SUCESSOS'})`;
-      burstTone = activeStep.passed ? 'emerald' : 'blood';
+      if (activeStep.outcomeBadge) {
+        burstLabel = activeStep.outcomeBadge;
+        burstTone = activeStep.passed ? 'emerald' : 'blood';
+      } else {
+        const succ = activeStep.successes ?? 0;
+        burstLabel = activeStep.passed
+          ? `✓ SUCESSO (${succ} ${succ === 1 ? 'SUCESSO' : 'SUCESSOS'})`
+          : `✕ FALHA (${succ} ${succ === 1 ? 'SUCESSO' : 'SUCESSOS'})`;
+        burstTone = activeStep.passed ? 'emerald' : 'blood';
+      }
     } else if (isReady) {
       burstLabel = '✦ PRONTA PARA COLETA';
       burstTone = 'emerald';
@@ -276,12 +531,26 @@ export function MissionLiveStageCanvas({
     simStateRef.current = {
       archetype,
       checkpointType,
+      buildingLabel,
+      dialogueSnippet,
+      isStepCompleted,
+      weather: resolvedWeather,
       isPaused,
       isReady,
       burstLabel,
       burstTone,
     };
-  }, [activeStep, archetype, checkpointType, isPaused, isReady]);
+  }, [
+    activeStep,
+    archetype,
+    buildingLabel,
+    checkpointType,
+    dialogueSnippet,
+    isPaused,
+    isReady,
+    isStepCompleted,
+    resolvedWeather,
+  ]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -307,11 +576,42 @@ export function MissionLiveStageCanvas({
     });
     resizeObserver.observe(container);
 
-    const rainDrops = Array.from({ length: 65 }, () => ({
+    const rainDrops = Array.from({ length: 95 }, () => ({
       x: Math.random() * stageWidth,
       y: Math.random() * stageHeight,
-      len: 10 + Math.random() * 12,
-      speed: 6.5 + Math.random() * 4.5,
+      len: 10 + Math.random() * 14,
+      speed: 6.5 + Math.random() * 5,
+    }));
+
+    const leaves = Array.from({ length: 28 }, () => ({
+      x: Math.random() * stageWidth,
+      y: Math.random() * stageHeight,
+      vx: -1.4 - Math.random() * 1.4,
+      vy: 1.0 + Math.random() * 1.2,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.08,
+      color: ['#d97706', '#9a3412', '#3f6212', '#b45309'][Math.floor(Math.random() * 4)],
+    }));
+
+    const snowFlakes = Array.from({ length: 55 }, () => ({
+      x: Math.random() * stageWidth,
+      y: Math.random() * stageHeight,
+      r: 1.2 + Math.random() * 2.2,
+      vy: 0.7 + Math.random() * 1.0,
+      phase: Math.random() * Math.PI * 2,
+    }));
+
+    const windStreaks = Array.from({ length: 18 }, () => ({
+      x: Math.random() * stageWidth,
+      y: 25 + Math.random() * (stageHeight - 75),
+      len: 45 + Math.random() * 75,
+      speed: 6 + Math.random() * 5,
+    }));
+
+    const stars = Array.from({ length: 36 }, (_, i) => ({
+      x: ((i * 73) % 97) / 97,
+      y: ((i * 41) % 61) / 100,
+      phase: i * 0.8,
     }));
 
     const skylineBuildings = Array.from({ length: 16 }, (_, i) => ({
@@ -326,6 +626,7 @@ export function MissionLiveStageCanvas({
     let checkpointX = stageWidth * 0.68;
     let phase: 'running' | 'acting' = 'running';
     let phaseTimer = 0;
+    let npcWalkAwayOffset = 0;
     let rafId = 0;
 
     const render = () => {
@@ -335,33 +636,53 @@ export function MissionLiveStageCanvas({
       const h = stageHeight;
       const groundY = h - 46;
       const actorTargetX = Math.min(w * 0.34, 230);
-      const cpStopX = actorTargetX + 96;
+      const cpStopX = sim.checkpointType === 'building' ? actorTargetX + 64 : actorTargetX + 96;
 
       if (!sim.isPaused) {
         if (phase === 'running') {
           scrollOffset += 2.2;
           actorX += (actorTargetX - actorX) * 0.08;
           checkpointX -= 2.2;
+          if (sim.checkpointType === 'informant' && sim.isStepCompleted) {
+            npcWalkAwayOffset += 1.2;
+          }
           if (checkpointX <= cpStopX) {
             checkpointX = cpStopX;
             phase = 'acting';
             phaseTimer = 0;
+            npcWalkAwayOffset = 0;
           }
         } else {
           phaseTimer += 1;
+          if (sim.checkpointType === 'informant' && sim.isStepCompleted) {
+            npcWalkAwayOffset += 0.9;
+          }
           if (phaseTimer > 210 && !sim.isReady) {
             phase = 'running';
             checkpointX = w + 120;
+            npcWalkAwayOffset = 0;
           }
         }
       }
 
-      // 1. Céu Noturno (ou tom avermelhado se congelada pelo sol)
+      // 1. Céu coerente com clima & hora
       const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
       if (sim.isPaused) {
         skyGrad.addColorStop(0, '#1f090d');
         skyGrad.addColorStop(0.6, '#2b0d12');
         skyGrad.addColorStop(1, '#3b1518');
+      } else if (sim.weather === 'sunny') {
+        skyGrad.addColorStop(0, '#1e3a5f');
+        skyGrad.addColorStop(0.6, '#475569');
+        skyGrad.addColorStop(1, '#78350f');
+      } else if (sim.weather === 'overcast_day') {
+        skyGrad.addColorStop(0, '#334155');
+        skyGrad.addColorStop(0.6, '#475569');
+        skyGrad.addColorStop(1, '#1e293b');
+      } else if (sim.weather === 'storm') {
+        skyGrad.addColorStop(0, '#04050a');
+        skyGrad.addColorStop(0.6, '#0b0e18');
+        skyGrad.addColorStop(1, '#14111c');
       } else {
         skyGrad.addColorStop(0, '#06080f');
         skyGrad.addColorStop(0.6, '#101320');
@@ -370,13 +691,43 @@ export function MissionLiveStageCanvas({
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, h);
 
+      // Flash de relâmpago em tempestade
+      if (sim.weather === 'storm' && !sim.isPaused) {
+        const boltCycle = frameTick % 260;
+        if (boltCycle === 14 || boltCycle === 17) {
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.22)';
+          ctx.fillRect(0, 0, w, groundY);
+        }
+      }
+
+      // Estrelas em noite limpa
+      if (sim.weather === 'clear_night' && !sim.isPaused) {
+        for (const s of stars) {
+          const alpha = 0.35 + Math.sin(frameTick * 0.05 + s.phase) * 0.3;
+          ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
+          ctx.fillRect(s.x * w, s.y * groundY, 1.8, 1.8);
+        }
+      }
+
       // Lua / Sol
-      ctx.beginPath();
-      ctx.arc(w - 110, 56, 20, 0, Math.PI * 2);
-      ctx.fillStyle = sim.isPaused
-        ? 'rgba(248, 113, 113, 0.32)'
-        : 'rgba(229, 199, 107, 0.2)';
-      ctx.fill();
+      if (sim.weather === 'sunny' && !sim.isPaused) {
+        const halo = ctx.createRadialGradient(w - 110, 56, 8, w - 110, 56, 48);
+        halo.addColorStop(0, 'rgba(253, 224, 71, 0.85)');
+        halo.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(w - 110, 56, 48, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(w - 110, 56, 20, 0, Math.PI * 2);
+        ctx.fillStyle = sim.isPaused
+          ? 'rgba(248, 113, 113, 0.32)'
+          : sim.weather === 'clear_night'
+            ? 'rgba(241, 245, 249, 0.45)'
+            : 'rgba(229, 199, 107, 0.2)';
+        ctx.fill();
+      }
 
       // 2. Skyline Parallax
       const totalSpan = 16 * 95;
@@ -441,24 +792,70 @@ export function MissionLiveStageCanvas({
         ctx.fillRect(dashX, groundY + 20, 32, 3);
       }
 
-      // 5. Entidade Checkpoint & Ator
+      // 5. Lógica de Prédio Entra/Sai & NPC Informante
+      const isActing = phase === 'acting' && !sim.isPaused;
+      const isBuilding = sim.checkpointType === 'building';
+      let actorAlpha = 1;
+      let renderActorX = actorX;
+      let doorOpen = false;
+      let insideActive = false;
+
+      if (isBuilding && isActing) {
+        if (!sim.isStepCompleted && !sim.isReady) {
+          // Entra pela porta e desaparece lá dentro
+          doorOpen = phaseTimer < 55;
+          insideActive = phaseTimer >= 35;
+          if (phaseTimer < 45) {
+            const t = phaseTimer / 45;
+            renderActorX = actorX + (checkpointX - actorX) * t;
+            actorAlpha = Math.max(0, 1 - t * 1.15);
+          } else if (phaseTimer > 165) {
+            // Reaparece saindo pela porta ao concluir ciclo
+            doorOpen = true;
+            const t = Math.min(1, (phaseTimer - 165) / 35);
+            renderActorX = checkpointX - (checkpointX - actorX) * t;
+            actorAlpha = t;
+          } else {
+            actorAlpha = 0;
+          }
+        } else {
+          // Etapa concluída: sai pela porta e volta à calçada
+          doorOpen = phaseTimer < 40;
+          const t = Math.min(1, phaseTimer / 35);
+          renderActorX = checkpointX - (checkpointX - actorX) * t;
+          actorAlpha = t;
+        }
+      }
+
+      const entityDrawX =
+        sim.checkpointType === 'informant' ? checkpointX + npcWalkAwayOffset : checkpointX;
+
       drawCheckpointEntity(
         ctx,
-        checkpointX,
+        entityDrawX,
         groundY,
         w,
         frameTick,
         sim.checkpointType,
-        phase === 'acting' && !sim.isPaused,
+        isActing,
+        sim.buildingLabel,
+        doorOpen,
+        insideActive,
+        sim.dialogueSnippet,
       );
+
+      const windStrength = sim.weather === 'heavy_wind' ? 1 : sim.weather === 'storm' ? 0.6 : 0;
+
       drawSupernaturalActor(
         ctx,
-        actorX,
+        renderActorX,
         groundY,
         frameTick,
         sim.archetype,
         phase === 'acting',
         sim.isPaused,
+        actorAlpha,
+        windStrength,
       );
 
       // 6. Pill Flutuante de Ação / Resultado
@@ -492,22 +889,92 @@ export function MissionLiveStageCanvas({
         ctx.restore();
       }
 
-      // 7. Chuva Atmosférica
+      // 7. Motor de Climas Dinâmicos
       if (!sim.isPaused) {
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.2)';
-        ctx.lineWidth = 1;
-        for (const d of rainDrops) {
-          d.x -= 1.6;
-          d.y += d.speed;
-          if (d.y > h) {
-            d.y = -15;
-            d.x = Math.random() * w;
+        if (sim.weather === 'rain' || sim.weather === 'storm') {
+          const isStorm = sim.weather === 'storm';
+          const count = isStorm ? rainDrops.length : 55;
+          const vx = isStorm ? -3.4 : -1.5;
+          ctx.strokeStyle = isStorm
+            ? 'rgba(186, 230, 253, 0.34)'
+            : 'rgba(186, 230, 253, 0.2)';
+          ctx.lineWidth = 1;
+          for (let i = 0; i < count; i++) {
+            const d = rainDrops[i];
+            d.x += vx;
+            d.y += d.speed * (isStorm ? 1.3 : 1);
+            if (d.y > groundY) {
+              // Respingo sutil no chão
+              ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+              ctx.fillRect(d.x - 2, groundY, 4, 1);
+              d.y = -15;
+              d.x = Math.random() * w;
+            }
+            if (d.x < 0) d.x = w;
+            ctx.beginPath();
+            ctx.moveTo(d.x, d.y);
+            ctx.lineTo(d.x + vx * 1.8, d.y + d.len);
+            ctx.stroke();
           }
-          if (d.x < 0) d.x = w;
-          ctx.beginPath();
-          ctx.moveTo(d.x, d.y);
-          ctx.lineTo(d.x - 3, d.y + d.len);
-          ctx.stroke();
+        } else if (sim.weather === 'heavy_wind' || sim.weather === 'overcast_day') {
+          const isHeavy = sim.weather === 'heavy_wind';
+          ctx.strokeStyle = isHeavy
+            ? 'rgba(226, 232, 240, 0.22)'
+            : 'rgba(226, 232, 240, 0.1)';
+          ctx.lineWidth = 1.2;
+          for (const ws of windStreaks) {
+            ws.x -= ws.speed * (isHeavy ? 1.4 : 0.7);
+            if (ws.x + ws.len < 0) {
+              ws.x = w + 20;
+              ws.y = 25 + Math.random() * (groundY - 35);
+            }
+            ctx.beginPath();
+            ctx.moveTo(ws.x, ws.y);
+            ctx.lineTo(ws.x + ws.len, ws.y - 2);
+            ctx.stroke();
+          }
+        } else if (sim.weather === 'falling_leaves') {
+          for (const lf of leaves) {
+            lf.x += lf.vx;
+            lf.y += lf.vy;
+            lf.angle += lf.spin;
+            if (lf.y > groundY + 12 || lf.x < -20) {
+              lf.x = Math.random() * (w + 60);
+              lf.y = -10;
+            }
+            ctx.save();
+            ctx.translate(lf.x, lf.y);
+            ctx.rotate(lf.angle);
+            ctx.fillStyle = lf.color;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 4.5, 2.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (sim.weather === 'fog') {
+          for (let band = 0; band < 3; band++) {
+            const fogY = groundY - 40 + band * 16;
+            const fogX = ((frameTick * (0.35 + band * 0.18)) % (w + 260)) - 260;
+            const grad = ctx.createLinearGradient(fogX, fogY, fogX + 340, fogY);
+            grad.addColorStop(0, 'rgba(203, 213, 225, 0)');
+            grad.addColorStop(0.5, 'rgba(203, 213, 225, 0.14)');
+            grad.addColorStop(1, 'rgba(203, 213, 225, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, fogY - 12, w, 26);
+          }
+        } else if (sim.weather === 'snow') {
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+          for (const sf of snowFlakes) {
+            sf.y += sf.vy;
+            sf.x += Math.sin(frameTick * 0.03 + sf.phase) * 0.55;
+            if (sf.y > groundY + 20) {
+              sf.y = -8;
+              sf.x = Math.random() * w;
+            }
+            ctx.beginPath();
+            ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
 
@@ -548,6 +1015,11 @@ export function MissionLiveStageCanvas({
         </div>
 
         <div className="inline-flex items-center gap-2.5 rounded-full border border-gold-antique/45 bg-obsidian/85 px-3.5 py-1 backdrop-blur-md">
+          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-parchment-warm">
+            <span>{weatherMeta.icon}</span>
+            <span className="hidden sm:inline">{weatherMeta.label}</span>
+          </span>
+          <span className="text-lead">|</span>
           <span className="inline-flex items-center gap-1 font-mono text-[11px] text-gold-bright">
             {isPaused || nightStatus?.isDaytime ? (
               <Sun className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />

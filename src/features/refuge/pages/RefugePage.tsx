@@ -301,7 +301,7 @@ export default function RefugePage() {
       navigate(`/personagem/${characterId}/missao-ativa`);
       return;
     }
-    openModal('operations');
+    navigate(`/personagem/${characterId}/operacoes`);
   };
 
   const handleCountdownZero = () => {

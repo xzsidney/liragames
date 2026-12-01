@@ -229,9 +229,39 @@ export interface MissionPenalties {
   [key: string]: unknown;
 }
 
+export type WeatherType =
+  | 'rain'
+  | 'storm'
+  | 'heavy_wind'
+  | 'falling_leaves'
+  | 'fog'
+  | 'snow'
+  | 'clear_night'
+  | 'sunny'
+  | 'overcast_day';
+
+export type MissionTier = 1 | 2 | 3 | 4;
+
+export interface MissionRequirementItem {
+  type: 'DISTRICT' | 'ATTRIBUTE' | 'SKILL' | 'MISSION';
+  label: string;
+  met: boolean;
+  current?: number;
+  required?: number;
+}
+
+export interface MissionProgressionResult {
+  tier: MissionTier;
+  tierLabel: string;
+  isUnlocked: boolean;
+  requirements: MissionRequirementItem[];
+  completedCount: number;
+}
+
 export interface IdleMissionDefinition {
   id: string;
   locationId?: string | null;
+  locationName?: string | null;
   title: string;
   description: string;
   durationMinutes: number;
@@ -241,6 +271,7 @@ export interface IdleMissionDefinition {
   rewardsJson?: MissionRewards | string | null;
   penaltiesJson?: MissionPenalties | string | null;
   Actions?: MissionIdleAction[];
+  progression?: MissionProgressionResult;
 }
 
 export interface RadarDistrictAttributes {
@@ -286,10 +317,16 @@ export interface ActiveMissionTimelineStep {
   rolls?: number[];
   successes?: number;
   narrative?: string;
+  entityType?: 'victim' | 'terminal' | 'guard' | 'building' | 'informant';
+  buildingLabel?: string;
+  dialogueSnippet?: string;
+  outcomeBadge?: string;
 }
 
 export interface ActiveMissionReport {
   title: string;
+  weather?: WeatherType;
+  isExploration?: boolean;
   steps: ActiveMissionTimelineStep[];
   isSuccess: boolean | null;
   finalChanges: string[];

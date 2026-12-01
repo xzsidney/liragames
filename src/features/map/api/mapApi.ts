@@ -45,6 +45,17 @@ export async function startReconMission(
   return data;
 }
 
+export async function startExploreRun(
+  locationId: string,
+  characterId: string,
+): Promise<StartReconResponse> {
+  const { data } = await httpClient.post<StartReconResponse>(
+    `/api/radar/locations/${locationId}/explore-run`,
+    { characterId },
+  );
+  return data;
+}
+
 export async function bookHotelShelter(
   characterId: string,
   stars: HotelTierStars,

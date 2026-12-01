@@ -35,8 +35,14 @@ export async function fetchRadarLocations(characterId: string): Promise<RadarLoc
   return Array.isArray(data) ? data : [];
 }
 
-export async function fetchAvailableMissions(): Promise<IdleMissionDefinition[]> {
-  const { data } = await httpClient.get<IdleMissionDefinition[]>('/api/missions-idle');
+export async function fetchAvailableMissions(params?: {
+  characterId?: string;
+  discoveredOnly?: boolean;
+  category?: string;
+}): Promise<IdleMissionDefinition[]> {
+  const { data } = await httpClient.get<IdleMissionDefinition[]>('/api/missions-idle', {
+    params,
+  });
   return Array.isArray(data) ? data : [];
 }
 

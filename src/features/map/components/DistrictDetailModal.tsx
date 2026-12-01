@@ -5,6 +5,7 @@ import {
   BedDouble,
   BookOpen,
   CheckCircle2,
+  ClipboardList,
   Clock,
   Compass,
   Eye,
@@ -13,8 +14,7 @@ import {
   Loader2,
   MapPin,
   Navigation,
-  Radar,
-  ShieldAlert,
+  Search,
   Sun,
 } from 'lucide-react';
 import {
@@ -28,9 +28,6 @@ import type {
 } from '@/features/character/types/characterDetail';
 import { useTransitQuery } from '@/features/map/hooks/useMapActions';
 import { parseDistrictDifficultyEntries } from '@/features/map/model/mapHelpers';
-import { MissionCard } from '@/features/missions/components/MissionCard';
-import { MissionFilterBar } from '@/features/missions/components/MissionFilterBar';
-import { useMissionFilters } from '@/features/missions/hooks/useMissionFilters';
 import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
@@ -47,12 +44,10 @@ export interface DistrictDetailModalProps {
   havenLocationId: string | null;
   nightStatus: NightStatusResponse | null;
   activeMission: ActiveIdleMissionResponse | null;
-  startingMissionId: string | null;
-  isStartingRecon: boolean;
+  isStartingExplore: boolean;
   justDispatchedTitle: string | null;
   errorMessage: string | null;
-  onStartMission: (missionId: string) => void;
-  onStartRecon: (districtId: string) => void;
+  onStartExploreRun: (districtId: string) => void;
   onOpenOperations: () => void;
   onOpenShelter: () => void;
 }
@@ -67,12 +62,10 @@ export function DistrictDetailModal({
   havenLocationId,
   nightStatus,
   activeMission,
-  startingMissionId,
-  isStartingRecon,
+  isStartingExplore,
   justDispatchedTitle,
   errorMessage,
-  onStartMission,
-  onStartRecon,
+  onStartExploreRun,
   onOpenOperations,
   onOpenShelter,
 }: DistrictDetailModalProps) {
@@ -102,15 +95,6 @@ export function DistrictDetailModal({
     [attrs.dificuldades],
   );
 
-  const {
-    categoryFilter,
-    setCategoryFilter,
-    pillarFilter,
-    setPillarFilter,
-    counts,
-    filteredMissions,
-  } = useMissionFilters(district?.missions ?? [], { excludeRecon: true });
-
   if (!district) return null;
 
   const transitData = transitQuery.data;
@@ -119,12 +103,16 @@ export function DistrictDetailModal({
   const willReachDawnOnTransit =
     !isDaytime && Boolean(transitData) && estimatedNightMinutesAfterTransit >= 600;
 
+  const catalogMissionsCount = (district.missions ?? []).filter(
+    (m) => m.category !== 'RECON' && m.category !== 'EXPLORE',
+  ).length;
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={district.name}
-      description={`${zoneName} • Dossiê Territorial & Operações no Bairro`}
+      description={`${zoneName} • Dossiê Territorial & Ações de Campo`}
       className="max-w-4xl"
       footer={
         <Button variant="outline" size="md" onClick={onClose}>
@@ -161,7 +149,10 @@ export function DistrictDetailModal({
             )}
           </Badge>
           <span className="ml-auto font-mono text-[11px] text-parchment-muted">
-            Relógio: <strong className="text-gold-bright">{nightStatus?.currentHourFormatted ?? '20:00'}</strong>
+            Relógio:{' '}
+            <strong className="text-gold-bright">
+              {nightStatus?.currentHourFormatted ?? '20:00'}
+            </strong>
           </span>
         </div>
 
@@ -181,7 +172,7 @@ export function DistrictDetailModal({
               <Navigation className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
               <span>
                 Você já se encontra em <strong>{district.name}</strong> (deslocamento local em
-                operações: +10 min no Relógio Noturno).
+                rondas: +10 min no Relógio Noturno).
               </span>
             </div>
           ) : transitQuery.isLoading ? (
@@ -215,8 +206,8 @@ export function DistrictDetailModal({
               </div>
               {willReachDawnOnTransit && (
                 <p className="font-sans text-[11px] text-amber-200 pl-6">
-                  ⚠ Atenção: somando uma operação após o trajeto, o ciclo pode atingir o
-                  amanhecer (06:00).
+                  ⚠ Atenção: somando a ronda após o trajeto, o ciclo pode atingir o amanhecer
+                  (06:00).
                 </p>
               )}
             </div>
@@ -232,7 +223,7 @@ export function DistrictDetailModal({
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
               <div>
                 <p className="font-serif text-xs font-bold uppercase tracking-wider text-emerald-200">
-                  Operação Iniciada
+                  Ronda Iniciada
                 </p>
                 <p className="font-sans text-xs text-parchment-warm">
                   <strong>{justDispatchedTitle}</strong> está em execução nas sombras.
@@ -242,365 +233,271 @@ export function DistrictDetailModal({
             <div className="flex flex-wrap gap-2 shrink-0">
               <Button variant="gold" size="sm" onClick={onOpenOperations}>
                 <Clock className="h-3.5 w-3.5" />
-                Acompanhar Aqui
+                Acompanhar Agora
               </Button>
-              <Link
-                to={`/personagem/${characterId}`}
-                onClick={onClose}
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              >
-                <Home className="h-3.5 w-3.5" />
-                Acompanhar no Refúgio
-              </Link>
             </div>
           </div>
         )}
 
-        {/* CASO 1: NÉVOA DE GUERRA (RUMOR) */}
-        {isRumor ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-dashed border-parchment-muted/45 bg-obsidian/90 p-5 space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-parchment-muted/40 bg-charcoal text-gold-bright">
-                  <Radar className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-parchment-muted">
-                    Território Desconhecido • Dados Mascarados
+        {/* LAYOUT 2 COLUNAS PC-FIRST */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* COLUNA ESQUERDA: DOSSIÊ TERRITORIAL */}
+          <div className="lg:col-span-5 space-y-3">
+            <div className="rounded-xl border border-lead bg-obsidian/90 p-4 space-y-3">
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
+                Dossiê Territorial
+              </span>
+
+              {/* Domínio de Facção */}
+              <div className="flex items-center gap-2.5 rounded-xl border border-lead bg-charcoal/85 px-3 py-2.5">
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor: factionColor,
+                    boxShadow: `0 0 10px ${factionColor}`,
+                  }}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
+                    Domínio de Facção
                   </span>
-                  <h3 className="mt-0.5 font-serif text-base font-bold text-gold-bright">
-                    Sinais Captados Sob a Névoa de Guerra
-                  </h3>
-                  <p className="mt-1 font-lore text-sm text-parchment-warm leading-relaxed">
-                    {attrs.descricao ??
-                      'Boato captado pelas sombras da cidade. Envie uma expedição de reconhecimento para mapear a facção dominante, o nível de vigilância e liberar incursões neste bairro.'}
-                  </p>
+                  <strong className="block font-serif text-xs sm:text-sm text-parchment leading-snug">
+                    {attrs.dominio_faccao ?? (isRumor ? 'Desconhecido (Boato)' : 'Setor Não Reivindicado')}
+                  </strong>
                 </div>
               </div>
 
-              {/* Grid mascarado */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {[
-                  { label: 'Domínio', value: attrs.dominio_faccao ?? 'Desconhecido' },
-                  { label: 'Riqueza', value: attrs.riqueza ?? '???' },
-                  { label: 'Criminalidade', value: attrs.criminalidade ?? '???' },
-                  { label: 'Policiamento', value: attrs.presenca_policial ?? '???' },
-                ].map((cell) => (
-                  <div
-                    key={cell.label}
-                    className="rounded-xl border border-lead bg-charcoal/85 p-2.5"
-                  >
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
-                      {cell.label}
-                    </span>
-                    <strong className="mt-0.5 block font-serif text-xs text-parchment">
-                      {cell.value}
-                    </strong>
-                  </div>
-                ))}
+              {/* Grid 2x2 */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
+                  <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
+                    Riqueza
+                  </span>
+                  <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment">
+                    {attrs.riqueza ?? (isRumor ? '???' : '—')}
+                  </strong>
+                </div>
+                <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
+                  <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
+                    Criminalidade
+                  </span>
+                  <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment">
+                    {attrs.criminalidade ?? (isRumor ? '???' : '—')}
+                  </strong>
+                </div>
+                <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
+                  <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
+                    Segurança Pública
+                  </span>
+                  <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment leading-snug">
+                    {attrs.seguranca_publica ?? attrs.presenca_policial ?? (isRumor ? '???' : '—')}
+                  </strong>
+                </div>
+                <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
+                  <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
+                    Visibilidade Midiática
+                  </span>
+                  <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment">
+                    {attrs.visibilidade_midiatica ?? (isRumor ? '???' : '—')}
+                  </strong>
+                </div>
               </div>
 
-              {/* Regras da Missão de Reconhecimento */}
-              <div className="rounded-xl border border-gold-antique/30 bg-charcoal/70 p-3.5 space-y-1.5 text-xs text-parchment-warm">
-                <p className="font-serif text-[11px] font-bold uppercase tracking-wider text-gold-bright">
-                  Expedição de Reconhecimento (3 Etapas V5)
+              {/* Dificuldades */}
+              {difficultyEntries.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-parchment-muted">
+                    Dificuldades Locais
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {difficultyEntries.map((item) => (
+                      <span
+                        key={item.key}
+                        className="inline-flex items-center gap-1 rounded-md border border-gold-antique/30 bg-charcoal px-2 py-0.5 font-mono text-[10px] text-parchment-warm"
+                      >
+                        <span>{item.label}:</span>
+                        <strong className="text-gold-bright">{item.value}</strong>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Descrição */}
+              <div className="border-t border-lead/80 pt-2.5">
+                <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-parchment-muted mb-1">
+                  Atmosfera &amp; Notas
+                </span>
+                <p className="font-lore text-xs sm:text-sm text-parchment-warm leading-relaxed">
+                  {attrs.descricao ??
+                    attrs.clima_narrativo ??
+                    district.description ??
+                    `Distrito de ${zoneName}. Ruas vigiadas pelas forças locais.`}
                 </p>
-                <p>
-                  • Testa <strong>Percepção + Sobrevivência</strong>,{' '}
-                  <strong>Raciocínio + Investigação</strong> e{' '}
-                  <strong>Destreza + Furtividade</strong>.
+              </div>
+            </div>
+          </div>
+
+          {/* COLUNA DIREITA: AÇÕES DE CAMPO LIMPAS */}
+          <div className="lg:col-span-7 space-y-3">
+            {/* Ação Principal: Ronda Surpresa */}
+            <div className="rounded-xl border border-gold-antique/45 bg-gradient-to-br from-blood-deep/35 via-obsidian to-obsidian p-5 space-y-4">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-gold-bright">
+                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                  Ação de Campo • Ronda Imprevisível
+                </span>
+                <h3 className="font-serif text-lg font-bold text-parchment">
+                  Explorar {district.name}
+                </h3>
+                <p className="font-lore text-sm text-parchment-warm leading-relaxed">
+                  Caminhe pelas ruas, converse com informantes e vasculhe prédios. Você não sabe
+                  o que vai encontrar: novas pistas, aliados, dinheiro e itens — ou emboscadas e
+                  prejuízos.
                 </p>
-                <p>
-                  • Duração real: <strong>~5 min</strong> • Avança{' '}
-                  <strong>5h no Relógio Noturno</strong> (+ deslocamento). Recompensa:{' '}
-                  <strong>+5 XP</strong> e mapeamento definitivo do bairro.
+                {isRumor && (
+                  <p className="rounded-lg border border-cyan-500/35 bg-cyan-950/25 px-3 py-2 font-sans text-xs text-cyan-100">
+                    ✦ Explorar com sucesso também remove a <strong>Névoa de Guerra</strong>{' '}
+                    deste distrito e libera seus contratos no Quadro Tático.
+                  </p>
+                )}
+                <p className="font-mono text-[11px] text-parchment-muted">
+                  Duração: ~2 min reais • Avança +2h no Relógio Noturno (+ trânsito)
                 </p>
               </div>
 
               {(isDaytime || isSunHazard) && (
-                <AlertBanner variant="error" title="Amanhecer Ativo (06:00)">
-                  Expedições externas não podem partir sob o sol. Proteja-se em um abrigo
-                  temporário e desperte para a próxima noite.
+                <AlertBanner variant="error" title="Sol Ativo (06:00)">
+                  Não é possível sair às ruas durante o dia. Utilize um abrigo temporário abaixo.
                 </AlertBanner>
               )}
 
               {activeMission && !isDaytime && !isSunHazard && (
-                <AlertBanner variant="info" title="Operação em Curso">
-                  Seu Membro já executa{' '}
-                  <strong>
-                    {activeMission.currentReport?.title ??
-                      activeMission.DefinitionMissionIdle?.title ??
-                      'uma operação'}
-                  </strong>
-                  . Conclua ou cancele antes de iniciar o reconhecimento.
-                </AlertBanner>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/45 bg-cyan-950/25 px-3.5 py-2.5 text-xs">
+                  <span className="text-cyan-100">
+                    Operação em curso:{' '}
+                    <strong>
+                      {activeMission.currentReport?.title ??
+                        activeMission.DefinitionMissionIdle?.title}
+                    </strong>
+                  </span>
+                  <Button variant="gold" size="sm" onClick={onOpenOperations}>
+                    <Clock className="h-3.5 w-3.5" />
+                    Acompanhar
+                  </Button>
+                </div>
               )}
 
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <Button
-                  variant="blood"
-                  size="lg"
-                  onClick={() => onStartRecon(district.id)}
-                  disabled={
-                    isStartingRecon || Boolean(activeMission) || isDaytime || isSunHazard
-                  }
-                  className="flex-1"
-                >
-                  {isStartingRecon ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Despachando Reconhecimento...
-                    </>
-                  ) : (
-                    <>
-                      <Radar className="h-4 w-4" />
-                      Iniciar Missão de Reconhecimento
-                    </>
-                  )}
-                </Button>
-
-                {(isDaytime || isSunHazard) && (
-                  <Button variant="gold" size="lg" onClick={onOpenShelter}>
-                    <BedDouble className="h-4 w-4" />
-                    Abrir Abrigos
-                  </Button>
+              <Button
+                variant="blood"
+                size="lg"
+                onClick={() => onStartExploreRun(district.id)}
+                disabled={
+                  isStartingExplore || Boolean(activeMission) || isDaytime || isSunHazard
+                }
+                className="w-full"
+              >
+                {isStartingExplore ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saindo às Ruas...
+                  </>
+                ) : (
+                  <>
+                    <Search className="h-4 w-4" />
+                    🔍 Explorar Bairro (Ronda Surpresa)
+                  </>
                 )}
-
-                {activeMission && !isDaytime && !isSunHazard && (
-                  <Button variant="gold" size="lg" onClick={onOpenOperations}>
-                    <Clock className="h-4 w-4" />
-                    Ver Operação Ativa
-                  </Button>
-                )}
-              </div>
+              </Button>
             </div>
-          </div>
-        ) : (
-          /* CASO 2: BAIRRO EXPLORADO (DISCOVERED) — LAYOUT 2 COLUNAS */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* COLUNA ESQUERDA: DOSSIÊ TERRITORIAL */}
-            <div className="lg:col-span-5 space-y-3">
-              <div className="rounded-xl border border-lead bg-obsidian/90 p-4 space-y-3">
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
-                  Dossiê Territorial
-                </span>
 
-                {/* Domínio de Facção */}
-                <div className="flex items-center gap-2.5 rounded-xl border border-lead bg-charcoal/85 px-3 py-2.5">
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full"
-                    style={{
-                      backgroundColor: factionColor,
-                      boxShadow: `0 0 10px ${factionColor}`,
-                    }}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
-                      Domínio de Facção
-                    </span>
-                    <strong className="block font-serif text-xs sm:text-sm text-parchment leading-snug">
-                      {attrs.dominio_faccao ?? 'Setor Não Reivindicado'}
-                    </strong>
-                  </div>
-                </div>
-
-                {/* Grid 2x2 */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
-                      Riqueza
-                    </span>
-                    <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment">
-                      {attrs.riqueza ?? '—'}
-                    </strong>
-                  </div>
-                  <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
-                      Criminalidade
-                    </span>
-                    <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment">
-                      {attrs.criminalidade ?? '—'}
-                    </strong>
-                  </div>
-                  <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
-                      Segurança Pública
-                    </span>
-                    <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment leading-snug">
-                      {attrs.seguranca_publica ?? attrs.presenca_policial ?? '—'}
-                    </strong>
-                  </div>
-                  <div className="rounded-lg border border-lead bg-charcoal/70 p-2.5">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-parchment-muted">
-                      Visibilidade Midiática
-                    </span>
-                    <strong className="mt-0.5 block font-sans text-xs font-semibold text-parchment">
-                      {attrs.visibilidade_midiatica ?? '—'}
-                    </strong>
-                  </div>
-                </div>
-
-                {/* Dificuldades */}
-                {difficultyEntries.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-parchment-muted">
-                      Dificuldades Locais
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {difficultyEntries.map((item) => (
-                        <span
-                          key={item.key}
-                          className="inline-flex items-center gap-1 rounded-md border border-gold-antique/30 bg-charcoal px-2 py-0.5 font-mono text-[10px] text-parchment-warm"
-                        >
-                          <span>{item.label}:</span>
-                          <strong className="text-gold-bright">{item.value}</strong>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Descrição */}
-                <div className="border-t border-lead/80 pt-2.5">
-                  <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-parchment-muted mb-1">
-                    Atmosfera &amp; Notas
+            {/* Resumo Discreto de Contratos do Bairro */}
+            {!isRumor && (
+              <div className="rounded-xl border border-lead bg-obsidian/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
+                    Contratos Catalogados
                   </span>
-                  <p className="font-lore text-xs sm:text-sm text-parchment-warm leading-relaxed">
-                    {attrs.descricao ??
-                      attrs.clima_narrativo ??
-                      district.description ??
-                      `Distrito mapeado da ${zoneName}. Ruas vigiadas pelas forças locais.`}
+                  <p className="font-sans text-xs text-parchment-warm">
+                    <strong className="text-gold-bright">{catalogMissionsCount}</strong>{' '}
+                    {catalogMissionsCount === 1 ? 'missão planejada' : 'missões planejadas'}{' '}
+                    catalogada{catalogMissionsCount === 1 ? '' : 's'} nos Graus I–IV para este
+                    território.
                   </p>
                 </div>
+                <Link
+                  to={`/personagem/${characterId}/operacoes?district=${district.id}`}
+                  onClick={onClose}
+                  className={buttonVariants({
+                    variant: 'gold',
+                    size: 'sm',
+                    className: 'shrink-0',
+                  })}
+                >
+                  <ClipboardList className="h-3.5 w-3.5" />
+                  📋 Planejar no Refúgio
+                </Link>
               </div>
-            </div>
+            )}
 
-            {/* COLUNA DIREITA: OPERAÇÕES & AÇÕES NO BAIRRO */}
-            <div className="lg:col-span-7 space-y-3">
-              <div className="rounded-xl border border-lead bg-obsidian/90 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
-                    Operações no Bairro
-                  </span>
-                </div>
+            {/* Ações Secundárias Limpas */}
+            <div className="rounded-xl border border-lead bg-obsidian/90 p-4 space-y-2.5">
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
+                Ações Secundárias
+              </span>
 
-                <MissionFilterBar
-                  categoryFilter={categoryFilter}
-                  onCategoryChange={setCategoryFilter}
-                  pillarFilter={pillarFilter}
-                  onPillarChange={setPillarFilter}
-                  counts={counts}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <Link
+                  to={`/personagem/${characterId}/cronicas`}
+                  onClick={onClose}
+                  className={buttonVariants({
+                    variant: 'outline',
+                    size: 'md',
+                    className: 'w-full',
+                  })}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  ◈ Crônica Solo
+                </Link>
 
-                {(isDaytime || isSunHazard) && (
-                  <AlertBanner variant="error" title="Sol Ativo (06:00)">
-                    Não é possível despachar novas incursões durante o dia. Utilize um abrigo
-                    temporário abaixo.
-                  </AlertBanner>
-                )}
-
-                {activeMission && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/45 bg-cyan-950/25 px-3 py-2 text-xs">
-                    <span className="text-cyan-100">
-                      Operação em curso:{' '}
-                      <strong>
-                        {activeMission.currentReport?.title ??
-                          activeMission.DefinitionMissionIdle?.title}
-                      </strong>
-                    </span>
-                    <Button variant="gold" size="sm" onClick={onOpenOperations}>
-                      <Clock className="h-3.5 w-3.5" />
-                      Acompanhar
-                    </Button>
-                  </div>
-                )}
-
-                {filteredMissions.length === 0 ? (
-                  <div className="rounded-xl border border-lead bg-charcoal/70 p-6 text-center space-y-1.5">
-                    <ShieldAlert className="mx-auto h-5 w-5 text-parchment-muted" />
-                    <p className="font-sans text-xs text-parchment-muted">
-                      Nenhuma missão desta categoria ou pilar cadastrada neste bairro no momento.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
-                    {filteredMissions.map((mission) => (
-                      <MissionCard
-                        key={mission.id}
-                        mission={mission}
-                        nightStatus={nightStatus}
-                        hasActiveMission={Boolean(activeMission)}
-                        isStartingThis={startingMissionId === mission.id}
-                        isAnyStarting={Boolean(startingMissionId)}
-                        onDispatch={onStartMission}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Ações Táticas do Bairro */}
-              <div className="rounded-xl border border-lead bg-obsidian/90 p-4 space-y-2.5">
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
-                  Ações Táticas no Local
-                </span>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onOpenShelter}
-                    className={cn(
-                      'flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 font-serif text-xs font-bold uppercase tracking-wider transition-all cursor-pointer',
-                      isLowNightTime
-                        ? 'border-amber-400/75 bg-blood-deep/85 text-amber-100 shadow-[0_0_20px_rgba(245,158,11,0.28)] hover:bg-blood'
-                        : 'border-gold-antique/50 bg-charcoal text-gold-bright hover:border-gold-bright hover:bg-surface',
-                      !isHaven && 'sm:col-span-1',
-                    )}
-                  >
-                    {isLowNightTime ? (
-                      <AlertTriangle className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                    ) : (
-                      <BedDouble className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    <span>Abrigo Temporário</span>
-                    {isLowNightTime && (
-                      <Sun className="h-3.5 w-3.5 text-red-300" aria-hidden="true" />
-                    )}
-                  </button>
-
-                  <Link
-                    to={`/personagem/${characterId}/cronicas`}
-                    onClick={onClose}
-                    className={buttonVariants({
-                      variant: 'outline',
-                      size: 'md',
-                      className: 'w-full',
-                    })}
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    Crônicas Solo
-                  </Link>
-
-                  {isHaven && (
-                    <Link
-                      to={`/personagem/${characterId}`}
-                      onClick={onClose}
-                      className={buttonVariants({
-                        variant: 'gold',
-                        size: 'md',
-                        className: 'w-full sm:col-span-2',
-                      })}
-                    >
-                      <Home className="h-4 w-4" />
-                      Abrir Meu Refúgio
-                    </Link>
+                <button
+                  type="button"
+                  onClick={onOpenShelter}
+                  className={cn(
+                    'flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 font-serif text-xs font-bold uppercase tracking-wider transition-all cursor-pointer',
+                    isLowNightTime
+                      ? 'border-amber-400/75 bg-blood-deep/85 text-amber-100 shadow-[0_0_20px_rgba(245,158,11,0.28)] hover:bg-blood'
+                      : 'border-gold-antique/50 bg-charcoal text-gold-bright hover:border-gold-bright hover:bg-surface',
                   )}
-                </div>
+                >
+                  {isLowNightTime ? (
+                    <AlertTriangle className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  ) : (
+                    <BedDouble className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>Abrigo</span>
+                  {isLowNightTime && (
+                    <Sun className="h-3.5 w-3.5 text-red-300" aria-hidden="true" />
+                  )}
+                </button>
+
+                <Link
+                  to={`/personagem/${characterId}`}
+                  onClick={onClose}
+                  className={buttonVariants({
+                    variant: isHaven ? 'gold' : 'outline',
+                    size: 'md',
+                    className: 'w-full',
+                  })}
+                >
+                  <Home className="h-4 w-4" />
+                  Refúgio
+                </Link>
               </div>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </Modal>
   );

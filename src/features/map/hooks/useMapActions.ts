@@ -13,6 +13,7 @@ import {
   calculateTransit,
   executeTravel,
   huntSewerRats,
+  startExploreRun,
   startReconMission,
   takeEmergencyShelter,
 } from '@/features/map/api/mapApi';
@@ -95,6 +96,17 @@ export function useStartReconMutation(characterId: string) {
 
   return useMutation({
     mutationFn: (locationId: string) => startReconMission(locationId, characterId),
+    onSuccess: () => {
+      invalidateMapQueries(queryClient, characterId);
+    },
+  });
+}
+
+export function useStartExploreRunMutation(characterId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (locationId: string) => startExploreRun(locationId, characterId),
     onSuccess: () => {
       invalidateMapQueries(queryClient, characterId);
     },

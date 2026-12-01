@@ -202,6 +202,13 @@ export default function ActiveMissionPage() {
               (continua em segundo plano)
             </span>
           </Link>
+
+          {activeMission?.currentReport?.isExploration && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-bright/50 bg-gold-antique/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-gold-bright">
+              <Compass className="h-3 w-3" aria-hidden="true" />
+              Exploração Surpresa
+            </span>
+          )}
         </div>
 
         {banner && (

@@ -91,6 +91,19 @@ export function MissionCheckpointsGrid({
               <p className="font-sans text-xs text-parchment-warm leading-snug line-clamp-2">
                 {isLocked ? 'Aguardando resolução anterior...' : step.actionName}
               </p>
+
+              {isCompleted && step.outcomeBadge && (
+                <span
+                  className={cn(
+                    'mt-2 inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider',
+                    step.passed
+                      ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-200'
+                      : 'border-red-500/45 bg-blood-deep/65 text-red-200',
+                  )}
+                >
+                  {step.outcomeBadge}
+                </span>
+              )}
             </button>
           );
         })}

@@ -227,7 +227,7 @@ export function getD10ChipTone(roll: number): 'crit' | 'success' | 'botch' | 'fa
 }
 
 export type ActorArchetype = 'vampire' | 'werewolf' | 'mage' | 'hunter';
-export type CheckpointEntityType = 'victim' | 'terminal' | 'guard';
+export type CheckpointEntityType = 'victim' | 'terminal' | 'guard' | 'building' | 'informant';
 
 /**
  * Identifica automaticamente o arquétipo do personagem para o Palco Vivo.

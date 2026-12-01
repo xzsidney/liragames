@@ -25,8 +25,7 @@ import { getZoneConfig } from '@/features/map/data/nocturnaMapConfig';
 import { useIsPortrait } from '@/features/map/hooks/useIsPortrait';
 import {
   useActiveMissionQuery,
-  useStartIdleMissionMutation,
-  useStartReconMutation,
+  useStartExploreRunMutation,
 } from '@/features/map/hooks/useMapActions';
 import type { ExecuteTravelResponse } from '@/features/map/types/mapTypes';
 import { GameShell } from '@/shared/layout/GameShell';
@@ -54,7 +53,6 @@ export default function ZoneMapPage() {
     message: string;
   } | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [startingMissionId, setStartingMissionId] = useState<string | null>(null);
   const [justDispatchedTitle, setJustDispatchedTitle] = useState<string | null>(null);
 
   const handledDeepLinkRef = useRef<string | null>(null);
@@ -65,8 +63,7 @@ export default function ZoneMapPage() {
   const radarQuery = useRadarLocationsQuery(characterId);
   const activeMissionQuery = useActiveMissionQuery(characterId);
 
-  const startMissionMutation = useStartIdleMissionMutation(characterId);
-  const startReconMutation = useStartReconMutation(characterId);
+  const startExploreMutation = useStartExploreRunMutation(characterId);
 
   const zones = radarQuery.data ?? [];
   const character = characterQuery.data ?? null;
@@ -228,42 +225,20 @@ export default function ZoneMapPage() {
     setActiveModal('district');
   };
 
-  const handleStartMission = (missionId: string) => {
-    setModalError(null);
-    setStartingMissionId(missionId);
-    const missionTitle =
-      selectedDistrict?.missions?.find((m) => m.id === missionId)?.title ??
-      'Operação nas Sombras';
-
-    startMissionMutation.mutate(missionId, {
-      onSuccess: () => {
-        setJustDispatchedTitle(missionTitle);
-        setActiveModal(null);
-        navigate(`/personagem/${characterId}/missao-ativa`);
-      },
-      onError: (err) => {
-        setModalError(extractApiError(err, 'Erro ao iniciar operação.'));
-      },
-      onSettled: () => {
-        setStartingMissionId(null);
-      },
-    });
-  };
-
-  const handleStartRecon = (districtId: string) => {
+  const handleStartExploreRun = (districtId: string) => {
     setModalError(null);
     const districtName =
       districts.find((d) => d.id === districtId)?.name ?? 'distrito';
 
-    startReconMutation.mutate(districtId, {
+    startExploreMutation.mutate(districtId, {
       onSuccess: () => {
-        setJustDispatchedTitle(`Reconhecimento Urbano: ${districtName}`);
+        setJustDispatchedTitle(`Exploração Urbana: ${districtName}`);
         setActiveModal(null);
         navigate(`/personagem/${characterId}/missao-ativa`);
       },
       onError: (err) => {
         setModalError(
-          extractApiError(err, 'Erro ao iniciar missão de reconhecimento.'),
+          extractApiError(err, 'Erro ao iniciar exploração surpresa do bairro.'),
         );
       },
     });
@@ -453,12 +428,10 @@ export default function ZoneMapPage() {
         havenLocationId={havenLocId}
         nightStatus={nightStatus}
         activeMission={activeMission}
-        startingMissionId={startingMissionId}
-        isStartingRecon={startReconMutation.isPending}
+        isStartingExplore={startExploreMutation.isPending}
         justDispatchedTitle={justDispatchedTitle}
         errorMessage={modalError}
-        onStartMission={handleStartMission}
-        onStartRecon={handleStartRecon}
+        onStartExploreRun={handleStartExploreRun}
         onOpenOperations={handleOpenActiveMission}
         onOpenShelter={() => {
           setModalError(null);

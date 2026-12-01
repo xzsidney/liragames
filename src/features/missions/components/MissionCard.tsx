@@ -1,18 +1,22 @@
-import { Gift, Loader2, Lock, Sun } from 'lucide-react';
+import { Check, Gift, Loader2, Lock, MapPin, Play, Sun, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   categorizeMission,
   formatCurrencyBRL,
 } from '@/features/character/model/refugeVisuals';
 import type {
+  CharacterDetail,
   IdleMissionDefinition,
   NightStatusResponse,
 } from '@/features/character/types/characterDetail';
 import {
+  estimateCharacterPool,
   formatNightMinutesLabel,
   getMissionNightMinutes,
   inferMissionPillar,
   parseMissionRewardsAndPenalties,
   predictMissionEndHour,
+  sortMissionActions,
   type MissionPillar,
 } from '@/features/missions/model/missionHelpers';
 import { cn } from '@/shared/lib/cn';
@@ -131,6 +135,8 @@ function MissionCardArtwork({
 
 export interface MissionCardProps {
   mission: IdleMissionDefinition;
+  characterId?: string;
+  character?: CharacterDetail | null;
   nightStatus?: NightStatusResponse | null;
   isSelected?: boolean;
   hasActiveMission?: boolean;
@@ -141,8 +147,17 @@ export interface MissionCardProps {
   onDispatch: (missionId: string) => void;
 }
 
+const TIER_BADGE_TEXT: Record<number, string> = {
+  1: 'GRAU I',
+  2: 'GRAU II',
+  3: 'GRAU III',
+  4: 'GRAU IV',
+};
+
 export function MissionCard({
   mission,
+  characterId,
+  character,
   nightStatus,
   isSelected = false,
   hasActiveMission = false,
@@ -154,10 +169,18 @@ export function MissionCard({
 }: MissionCardProps) {
   const category = categorizeMission(mission.category);
   const pillar = inferMissionPillar(mission);
+  const progression = mission.progression;
+  const isLockedByProgression = Boolean(progression && !progression.isUnlocked);
+
+  const firstAction = sortMissionActions(mission.Actions)[0];
+  const poolEstimate =
+    character && firstAction
+      ? estimateCharacterPool(character, firstAction.attributeReq, firstAction.skillReq)
+      : null;
 
   const currentNightMinutes = nightStatus?.nightMinutesSpent ?? 0;
   const missionNightMinutes = getMissionNightMinutes(mission.baseDifficulty);
-  const { crossesSunrise } = predictMissionEndHour(
+  const { crossesSunrise, endHourFormatted } = predictMissionEndHour(
     currentNightMinutes,
     missionNightMinutes,
   );
@@ -165,7 +188,8 @@ export function MissionCard({
   const parsedRewards = parseMissionRewardsAndPenalties(mission);
   const isDaytime = Boolean(nightStatus?.isDaytime);
   const isSunHazard = Boolean(nightStatus?.isSunHazardActive);
-  const isBlockedByTimeOrState = hasActiveMission || isDaytime || isSunHazard;
+  const isBlockedByTimeOrState =
+    hasActiveMission || isDaytime || isSunHazard || isLockedByProgression;
 
   const categoryLabel =
     category === 'HUNT'
@@ -197,6 +221,31 @@ export function MissionCard({
             isHighRisk={mission.baseDifficulty >= 7}
           />
 
+          <div className="absolute top-2 left-2.5 flex items-center gap-1">
+            {progression && (
+              <span
+                className={cn(
+                  'rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider backdrop-blur-sm',
+                  progression.tier === 4
+                    ? 'border-amber-400/70 bg-amber-950/80 text-amber-200'
+                    : progression.tier === 3
+                      ? 'border-red-500/65 bg-blood-deep/85 text-red-200'
+                      : progression.tier === 2
+                        ? 'border-cyan-500/55 bg-cyan-950/80 text-cyan-200'
+                        : 'border-gold-antique/50 bg-obsidian/90 text-gold-bright',
+                )}
+              >
+                {TIER_BADGE_TEXT[progression.tier] ?? `GRAU ${progression.tier}`}
+              </span>
+            )}
+            {isLockedByProgression && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-red-500/55 bg-obsidian/90 px-2 py-0.5 font-mono text-[9.5px] font-bold text-red-300">
+                <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                Bloqueada
+              </span>
+            )}
+          </div>
+
           <div className="absolute top-2 right-2 flex items-center gap-1">
             {isGlobalBadge && (
               <span className="rounded-full border border-lead bg-obsidian/90 px-2 py-0.5 font-mono text-[9.5px] text-parchment-muted">
@@ -223,15 +272,39 @@ export function MissionCard({
         </div>
 
         {/* Corpo Compacto */}
-        <div className="p-3 space-y-2">
+        <div className={cn('p-3 space-y-2', isLockedByProgression && 'opacity-80')}>
           <div>
-            <h4 className="font-serif text-sm font-bold uppercase tracking-wide text-gold-bright leading-snug line-clamp-1">
-              {mission.title}
-            </h4>
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-serif text-sm font-bold uppercase tracking-wide text-gold-bright leading-snug line-clamp-1">
+                {mission.title}
+              </h4>
+            </div>
+            {mission.locationName && (
+              <span className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-parchment-muted">
+                <MapPin className="h-2.5 w-2.5 text-gold-antique" aria-hidden="true" />
+                {mission.locationName}
+              </span>
+            )}
             <p className="mt-1 font-sans text-xs text-parchment-muted leading-relaxed line-clamp-2">
               {mission.description}
             </p>
           </div>
+
+          {/* Parada da Ficha & Previsão do Relógio */}
+          {(poolEstimate || nightStatus) && (
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-parchment-warm">
+              {poolEstimate && (
+                <span className="rounded border border-lead bg-obsidian/70 px-1.5 py-0.5">
+                  Parada: <strong className="text-gold-bright">{poolEstimate.totalDice}d10</strong>
+                </span>
+              )}
+              {nightStatus && (
+                <span className="rounded border border-lead bg-obsidian/70 px-1.5 py-0.5">
+                  Prev.: <strong>{endHourFormatted}</strong>
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Pills de Recompensa */}
           <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -257,6 +330,47 @@ export function MissionCard({
               </span>
             )}
           </div>
+
+          {/* Checklist de Pré-Requisitos (quando bloqueada) */}
+          {isLockedByProgression && progression && progression.requirements.length > 0 && (
+            <div className="rounded-lg border border-red-500/30 bg-obsidian/80 p-2.5 space-y-1">
+              <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-red-300">
+                Pré-requisitos
+              </span>
+              <ul className="space-y-1">
+                {progression.requirements.map((req, idx) => (
+                  <li
+                    key={`${mission.id}-req-${idx}`}
+                    className={cn(
+                      'flex items-center gap-1.5 font-sans text-[11px]',
+                      req.met ? 'text-emerald-300' : 'text-red-200',
+                    )}
+                  >
+                    {req.met ? (
+                      <Check className="h-3 w-3 shrink-0 text-emerald-400" aria-hidden="true" />
+                    ) : (
+                      <X className="h-3 w-3 shrink-0 text-red-400" aria-hidden="true" />
+                    )}
+                    <span className="leading-tight">
+                      {req.label}
+                      {typeof req.current === 'number' && typeof req.required === 'number' && !req.met
+                        ? ` (você tem ${req.current})`
+                        : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {characterId && (
+                <Link
+                  to={`/personagem/${characterId}/ficha`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-block pt-1 font-mono text-[10px] font-bold text-gold-bright hover:underline"
+                >
+                  Evoluir na Ficha →
+                </Link>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -271,15 +385,22 @@ export function MissionCard({
           disabled={Boolean(isAnyStarting || isBlockedByTimeOrState)}
           className={cn(
             'w-full inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-serif text-[10.5px] font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none',
-            crossesSunrise
-              ? 'border-amber-500/40 bg-obsidian/90 text-amber-200 hover:border-amber-400 hover:bg-amber-950/35'
-              : 'border-gold-antique/45 bg-obsidian/80 text-gold-bright hover:border-gold-bright hover:bg-gold-antique/15',
+            isLockedByProgression
+              ? 'border-lead bg-obsidian/70 text-parchment-muted'
+              : crossesSunrise
+                ? 'border-amber-500/40 bg-obsidian/90 text-amber-200 hover:border-amber-400 hover:bg-amber-950/35'
+                : 'border-red-500/55 bg-blood-deep/85 text-parchment hover:border-gold-bright hover:bg-blood',
           )}
         >
           {isStartingThis ? (
             <>
               <Loader2 className="h-3 w-3 animate-spin" />
               Despachando...
+            </>
+          ) : isLockedByProgression ? (
+            <>
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Bloqueada
             </>
           ) : isDaytime || isSunHazard ? (
             <>
@@ -292,7 +413,8 @@ export function MissionCard({
             </>
           ) : (
             <>
-              Despachar • +{formatNightMinutesLabel(missionNightMinutes)} na noite
+              <Play className="h-3 w-3" aria-hidden="true" />
+              Despachar do Refúgio • +{formatNightMinutesLabel(missionNightMinutes)}
             </>
           )}
         </button>

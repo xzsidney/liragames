@@ -87,6 +87,12 @@ export function MissionCurrentActionBanner({
               {isInProgress ? 'Atuando nas Sombras...' : 'Em Execução'}
             </span>
           )}
+
+          {isCompleted && step?.outcomeBadge && (
+            <Badge variant={step.passed ? 'gold' : 'blood'}>
+              {step.outcomeBadge}
+            </Badge>
+          )}
         </div>
 
         <p className="font-sans text-xs sm:text-sm text-parchment-warm leading-relaxed">
