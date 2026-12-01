@@ -225,3 +225,33 @@ export function getD10ChipTone(roll: number): 'crit' | 'success' | 'botch' | 'fa
   if (roll === 1) return 'botch';
   return 'fail';
 }
+
+export type ActorArchetype = 'vampire' | 'werewolf' | 'mage' | 'hunter';
+export type CheckpointEntityType = 'victim' | 'terminal' | 'guard';
+
+/**
+ * Identifica automaticamente o arquétipo do personagem para o Palco Vivo.
+ * No MVP atual (Vampiro: A Máscara V5), personagens com clã/linhagem retornam 'vampire'.
+ */
+export function resolveActorArchetype(character?: CharacterDetail | null): ActorArchetype {
+  const clanName = (character?.DefinitionClan?.name ?? '').toLowerCase();
+  if (clanName.includes('garou') || clanName.includes('lobisomem')) return 'werewolf';
+  if (clanName.includes('mago') || clanName.includes('tradi')) return 'mage';
+  if (clanName.includes('caçador') || clanName.includes('cacador')) return 'hunter';
+  return 'vampire';
+}
+
+export function resolveCheckpointEntityType(
+  category?: string | null,
+  baseDifficulty = 5,
+): CheckpointEntityType {
+  const norm = (category ?? '').trim().toUpperCase();
+  if (norm === 'HUNT' || norm === 'HUNTING' || norm === 'CACADA' || norm === 'CAÇADA') {
+    return 'victim';
+  }
+  if (norm === 'RECON') {
+    return 'terminal';
+  }
+  return baseDifficulty >= 7 ? 'guard' : 'terminal';
+}
+

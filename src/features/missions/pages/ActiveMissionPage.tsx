@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -26,9 +26,10 @@ import { useMissionCountdown } from '@/features/character/hooks/useMissionCountd
 import { findLocationContext } from '@/features/character/model/radarMapping';
 import type { ResolveIdleMissionResponse } from '@/features/character/types/characterDetail';
 import { TemporaryShelterModal } from '@/features/map/components/TemporaryShelterModal';
-import { ActiveMissionHeader } from '@/features/missions/components/ActiveMissionHeader';
+import { MissionCheckpointsGrid } from '@/features/missions/components/MissionCheckpointsGrid';
+import { MissionCurrentActionBanner } from '@/features/missions/components/MissionCurrentActionBanner';
 import { MissionDebriefingCard } from '@/features/missions/components/MissionDebriefingCard';
-import { MissionStepsTimeline } from '@/features/missions/components/MissionStepsTimeline';
+import { MissionLiveStageCanvas } from '@/features/missions/components/MissionLiveStageCanvas';
 import { GameShell } from '@/shared/layout/GameShell';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button, buttonVariants } from '@/shared/ui/Button';
@@ -47,6 +48,7 @@ export default function ActiveMissionPage() {
   } | null>(null);
   const [shelterOpen, setShelterOpen] = useState(false);
   const [confirmAbortOpen, setConfirmAbortOpen] = useState(false);
+  const [inspectedStepOrder, setInspectedStepOrder] = useState<number | null>(null);
 
   const characterQuery = useCharacterDetailQuery(characterId);
   const nightQuery = useNightStatusQuery(characterId);
@@ -67,12 +69,33 @@ export default function ActiveMissionPage() {
     },
   );
 
+  // Sempre volta a focar a etapa atual quando o servidor avança de estágio
+  useEffect(() => {
+    setInspectedStepOrder(null);
+  }, [activeMission?.id, activeMission?.currentStage]);
+
+  const steps = activeMission?.currentReport?.steps ?? [];
+
+  const focusedStep = useMemo(() => {
+    if (steps.length === 0) return null;
+    if (inspectedStepOrder !== null) {
+      const explicit = steps.find((s) => s.order === inspectedStepOrder);
+      if (explicit && explicit.status !== 'LOCKED') return explicit;
+    }
+    const frozen = steps.find((s) => s.status === 'FROZEN_SUN');
+    if (frozen) return frozen;
+    const inProgress = steps.find((s) => s.status === 'IN_PROGRESS');
+    if (inProgress) return inProgress;
+    const completed = [...steps].reverse().find((s) => s.status === 'COMPLETED');
+    return completed ?? steps[0];
+  }, [inspectedStepOrder, steps]);
+
   if (!characterId || characterQuery.isLoading || activeMissionQuery.isLoading) {
     return (
       <div className="min-h-[100dvh] bg-obsidian text-parchment flex flex-col items-center justify-center gap-3 px-4">
         <Loader2 className="h-8 w-8 animate-spin text-gold-bright" />
         <p className="font-serif text-xs uppercase tracking-[0.22em] text-parchment-muted">
-          Sintonizando Centro de Operações...
+          Sintonizando Palco de Operações...
         </p>
       </div>
     );
@@ -166,15 +189,18 @@ export default function ActiveMissionPage() {
 
   return (
     <GameShell characterId={characterId} activeTab="refuge">
-      <main className="mx-auto w-full max-w-4xl px-3 sm:px-6 pt-20 pb-28 space-y-5">
+      <main className="mx-auto w-full max-w-5xl px-3 sm:px-6 pt-20 pb-28 space-y-4">
         {/* Barra de retorno rápido */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             to={`/personagem/${characterId}`}
-            className="inline-flex items-center gap-1.5 font-serif text-xs uppercase tracking-wider text-parchment-muted hover:text-gold-bright transition-colors"
+            className="inline-flex items-center gap-2 font-serif text-xs uppercase tracking-wider text-parchment-muted hover:text-gold-bright transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Voltar ao Refúgio
+            <span>Voltar ao Refúgio</span>
+            <span className="font-sans normal-case tracking-normal text-[11px] text-parchment-muted/75">
+              (continua em segundo plano)
+            </span>
           </Link>
         </div>
 
@@ -224,18 +250,8 @@ export default function ActiveMissionPage() {
             </div>
           </Card>
         ) : (
-          /* ESTADO 3: OPERAÇÃO ATIVA */
-          <div className="space-y-5">
-            <ActiveMissionHeader
-              mission={activeMission}
-              character={character}
-              nightStatus={nightStatus}
-              countdown={countdown}
-              districtLabel={
-                nightStatus?.currentLocation?.name ?? currentCtx?.district.name
-              }
-            />
-
+          /* ESTADO 3: PALCO VIVO DE OPERAÇÃO ATIVA */
+          <div className="space-y-4">
             {/* Alerta Dramático de Congelamento Solar */}
             {isPausedBySun && (
               <div className="rounded-2xl border-2 border-red-500/75 bg-gradient-to-r from-blood-deep/90 via-red-950/75 to-blood-deep/90 p-5 shadow-[0_0_36px_rgba(220,38,38,0.35)] space-y-3">
@@ -266,11 +282,32 @@ export default function ActiveMissionPage() {
               </div>
             )}
 
-            {/* Timeline V5 Etapa por Etapa */}
-            <MissionStepsTimeline steps={activeMission.currentReport?.steps ?? []} />
+            {/* 1. Palco HTML5 Canvas Vivo */}
+            <MissionLiveStageCanvas
+              mission={activeMission}
+              character={character}
+              nightStatus={nightStatus}
+              countdown={countdown}
+              activeStep={focusedStep}
+            />
 
-            {/* Rodapé de Ações */}
-            <section className="rounded-2xl border border-lead bg-obsidian/90 p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            {/* 2. Ação Atual no Cenário + Dados D10 Reais + Suporte */}
+            <MissionCurrentActionBanner
+              step={focusedStep}
+              character={character}
+              isPausedBySun={isPausedBySun}
+              isReadyToResolve={canResolve}
+            />
+
+            {/* 3. Checkpoints Compactos em Grade */}
+            <MissionCheckpointsGrid
+              steps={steps}
+              selectedOrder={focusedStep?.order ?? null}
+              onSelectStep={(order) => setInspectedStepOrder(order)}
+            />
+
+            {/* 4. Rodapé de Ações */}
+            <section className="rounded-2xl border border-lead bg-obsidian/90 p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <Button
                 variant="gold"
                 size="lg"
