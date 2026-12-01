@@ -218,7 +218,11 @@ export default function ActiveMissionPage() {
 
         {/* ESTADO 1: DEBRIEFING PÓS-COLETA */}
         {lastResolved && !activeMission ? (
-          <MissionDebriefingCard characterId={characterId} resolved={lastResolved} />
+          <MissionDebriefingCard
+            characterId={characterId}
+            resolved={lastResolved}
+            nightStatus={nightStatus}
+          />
         ) : !activeMission ? (
           /* ESTADO 2: VAZIO */
           <Card variant="accent" className="p-8 text-center space-y-4">
