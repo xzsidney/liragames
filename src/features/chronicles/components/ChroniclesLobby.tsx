@@ -36,7 +36,7 @@ export function ChroniclesLobby({
   const completedCount = adventures.filter((a) => a.completionCount > 0 || a.isCompleted).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-28">
       {/* Cabeçalho editorial */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-lead/80 pb-5">
         <div>

@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import { useCharacterDetailQuery } from '@/features/character/hooks/useCharacterGame';
 import { ChroniclesLobby } from '@/features/chronicles/components/ChroniclesLobby';
+import type { ChronicleActionPulse } from '@/features/chronicles/components/ChronicleLiveStageCanvas';
 import { StoryDiceRollModal } from '@/features/chronicles/components/StoryDiceRollModal';
 import { VisualNovelStage } from '@/features/chronicles/components/VisualNovelStage';
 import {
@@ -135,6 +136,19 @@ export default function ChroniclesPage() {
       ? frozenNodeBeforeRoll
       : progressQuery.data?.currentNode ?? null;
 
+  const actionPulse: ChronicleActionPulse = choiceMutation.isPending
+    ? 'acting'
+    : pendingTransition?.rollDetails.verdictType === 'CRITICAL'
+      ? 'critical'
+      : pendingTransition?.rollDetails.verdictType === 'SUCCESS'
+        ? 'success'
+        : pendingTransition?.rollDetails.verdictType === 'MESSY_CRITICAL'
+          ? 'messy'
+          : pendingTransition?.rollDetails.verdictType === 'FAILURE' ||
+              pendingTransition?.rollDetails.verdictType === 'BESTIAL_FAILURE'
+            ? 'failure'
+            : 'idle';
+
   return (
     <GameShell characterId={characterId} activeTab="chronicles">
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 pb-28 space-y-5">
@@ -180,6 +194,7 @@ export default function ChroniclesPage() {
             adventure={progressQuery.data.adventure}
             currentNode={displayedNode}
             lastRewards={lastRewards}
+            actionPulse={actionPulse}
             isSubmittingChoice={choiceMutation.isPending}
             isResetting={resetMutation.isPending}
             onBackToLobby={handleBackToLobby}

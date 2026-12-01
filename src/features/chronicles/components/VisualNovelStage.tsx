@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Award,
@@ -16,9 +16,9 @@ import {
 } from 'lucide-react';
 import type { CharacterDetail } from '@/features/character/types/characterDetail';
 import {
-  resolveStoryAssetUrl,
-  STORY_STAGE_FALLBACK_BG,
-} from '@/features/chronicles/model/storyMedia';
+  ChronicleLiveStageCanvas,
+  type ChronicleActionPulse,
+} from '@/features/chronicles/components/ChronicleLiveStageCanvas';
 import type {
   StoryAdventureSummary,
   StoryNode,
@@ -36,6 +36,7 @@ export interface VisualNovelStageProps {
   adventure: StoryAdventureSummary;
   currentNode: StoryNode;
   lastRewards: StoryRewards | null;
+  actionPulse?: ChronicleActionPulse;
   isSubmittingChoice: boolean;
   isResetting: boolean;
   onBackToLobby: () => void;
@@ -49,6 +50,7 @@ export function VisualNovelStage({
   adventure,
   currentNode,
   lastRewards,
+  actionPulse,
   isSubmittingChoice,
   isResetting,
   onBackToLobby,
@@ -56,34 +58,10 @@ export function VisualNovelStage({
   onReset,
 }: VisualNovelStageProps) {
   const [confirmReset, setConfirmReset] = useState(false);
-  const [bgFailed, setBgFailed] = useState(false);
-  const [leftFailed, setLeftFailed] = useState(false);
-  const [rightFailed, setRightFailed] = useState(false);
-
-  useEffect(() => {
-    setBgFailed(false);
-    setLeftFailed(false);
-    setRightFailed(false);
-  }, [
-    currentNode.id,
-    currentNode.backgroundImageUrl,
-    currentNode.leftCharacterImageUrl,
-    currentNode.rightCharacterImageUrl,
-  ]);
-
-  const rawBg = resolveStoryAssetUrl(currentNode.backgroundImageUrl);
-  const bgUrl = !bgFailed && rawBg ? rawBg : STORY_STAGE_FALLBACK_BG;
-
-  const leftSprite = !leftFailed
-    ? resolveStoryAssetUrl(currentNode.leftCharacterImageUrl)
-    : null;
-  const rightSprite = !rightFailed
-    ? resolveStoryAssetUrl(currentNode.rightCharacterImageUrl)
-    : null;
 
   const hunger = Math.max(0, Math.min(5, character?.hunger ?? 1));
-  const speakerNorm = (currentNode.speakerName ?? '').trim().toLowerCase();
-  const isNarrator = !speakerNorm || speakerNorm === 'narrador';
+  const resolvedPulse: ChronicleActionPulse =
+    actionPulse ?? (isSubmittingChoice ? 'acting' : 'idle');
 
   const hasRewards = Boolean(
     lastRewards &&
@@ -93,7 +71,7 @@ export function VisualNovelStage({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-28">
       {/* Barra Superior da Crônica */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-lead bg-charcoal/90 px-4 py-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -169,67 +147,14 @@ export function VisualNovelStage({
 
       {/* Palco Visual Novel Cinemático */}
       <div className="overflow-hidden rounded-2xl border border-gold-antique/35 bg-obsidian shadow-[0_24px_70px_-15px_rgba(0,0,0,0.95)]">
-        {/* Área Visual Principal (Widescreen) */}
-        <div className="relative aspect-[16/9] min-h-[240px] max-h-[440px] w-full overflow-hidden bg-obsidian">
-          <AnimatePresence mode="wait">
-            <motion.img
-              key={bgUrl}
-              src={bgUrl}
-              alt={adventure.title}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}
-              onError={() => {
-                if (!bgFailed) setBgFailed(true);
-              }}
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-          </AnimatePresence>
-
-          {/* Vinheta escura cinematográfica */}
-          <div
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,rgba(10,10,14,0.88)_100%)]"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-obsidian via-obsidian/65 to-transparent"
-            aria-hidden="true"
-          />
-
-          {/* Sprites de Personagens (Esquerda e Direita) */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-4 sm:px-10">
-            <div className="flex w-[42%] max-w-[280px] justify-start">
-              {leftSprite && (
-                <motion.img
-                  key={`left-${leftSprite}`}
-                  src={leftSprite}
-                  alt="Personagem à esquerda"
-                  initial={{ opacity: 0, x: -16 }}
-                  animate={{ opacity: isNarrator ? 0.85 : 1, x: 0 }}
-                  transition={{ duration: 0.35 }}
-                  onError={() => setLeftFailed(true)}
-                  className="max-h-[220px] sm:max-h-[340px] w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.9)]"
-                />
-              )}
-            </div>
-
-            <div className="flex w-[42%] max-w-[280px] justify-end">
-              {rightSprite && (
-                <motion.img
-                  key={`right-${rightSprite}`}
-                  src={rightSprite}
-                  alt="Personagem à direita"
-                  initial={{ opacity: 0, x: 16 }}
-                  animate={{ opacity: isNarrator ? 0.85 : 1, x: 0 }}
-                  transition={{ duration: 0.35 }}
-                  onError={() => setRightFailed(true)}
-                  className="max-h-[220px] sm:max-h-[340px] w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.9)]"
-                />
-              )}
-            </div>
-          </div>
-        </div>
+        {/* Palco Canvas 2D Noir Animado */}
+        <ChronicleLiveStageCanvas
+          node={currentNode}
+          adventureTitle={adventure.title}
+          characterName={character?.name}
+          hunger={hunger}
+          actionPulse={resolvedPulse}
+        />
 
         {/* Caixa de Narrativa & Escolhas */}
         <div className="relative border-t border-gold-antique/25 bg-gradient-to-b from-charcoal to-obsidian p-5 sm:p-8">
