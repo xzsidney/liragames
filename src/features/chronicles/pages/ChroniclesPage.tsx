@@ -4,9 +4,11 @@ import { Loader2 } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import { useCharacterDetailQuery } from '@/features/character/hooks/useCharacterGame';
 import { ChroniclesLobby } from '@/features/chronicles/components/ChroniclesLobby';
-import type { ChronicleActionPulse } from '@/features/chronicles/components/ChronicleLiveStageCanvas';
 import { StoryDiceRollModal } from '@/features/chronicles/components/StoryDiceRollModal';
-import { VisualNovelStage } from '@/features/chronicles/components/VisualNovelStage';
+import {
+  VisualNovelStage,
+  type ChronicleHistoryEntry,
+} from '@/features/chronicles/components/VisualNovelStage';
 import {
   useResetStoryMutation,
   useStoryAdventuresQuery,
@@ -27,6 +29,7 @@ interface PendingSceneTransition {
   rollDetails: StoryRollDetails;
   nextNode: StoryNode | null;
   rewards: StoryRewards | null;
+  historyEntry: ChronicleHistoryEntry | null;
 }
 
 export default function ChroniclesPage() {
@@ -40,6 +43,7 @@ export default function ChroniclesPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resettingLobbyId, setResettingLobbyId] = useState<string | null>(null);
   const [lastRewards, setLastRewards] = useState<StoryRewards | null>(null);
+  const [sceneHistory, setSceneHistory] = useState<ChronicleHistoryEntry[]>([]);
   const [pendingTransition, setPendingTransition] =
     useState<PendingSceneTransition | null>(null);
   const [frozenNodeBeforeRoll, setFrozenNodeBeforeRoll] = useState<StoryNode | null>(null);
@@ -60,6 +64,7 @@ export default function ChroniclesPage() {
   const handleOpenAdventure = (adventureId: string) => {
     setErrorMessage(null);
     setLastRewards(null);
+    setSceneHistory([]);
     setPendingTransition(null);
     setFrozenNodeBeforeRoll(null);
     setSelectedAdventureId(adventureId);
@@ -68,6 +73,7 @@ export default function ChroniclesPage() {
 
   const handleBackToLobby = () => {
     setErrorMessage(null);
+    setSceneHistory([]);
     setPendingTransition(null);
     setFrozenNodeBeforeRoll(null);
     setSelectedAdventureId(null);
@@ -90,6 +96,7 @@ export default function ChroniclesPage() {
     if (!selectedAdventureId) return;
     setErrorMessage(null);
     setLastRewards(null);
+    setSceneHistory([]);
     setPendingTransition(null);
     setFrozenNodeBeforeRoll(null);
     try {
@@ -104,6 +111,15 @@ export default function ChroniclesPage() {
     setErrorMessage(null);
 
     const activeNodeBefore = progressQuery.data?.currentNode ?? null;
+    const chosenOption = activeNodeBefore?.choices.find((c) => c.id === choiceId);
+    const historyEntry: ChronicleHistoryEntry | null = activeNodeBefore
+      ? {
+          nodeId: activeNodeBefore.id,
+          speakerName: activeNodeBefore.speakerName?.trim() || 'NARRADOR',
+          narrativeText: activeNodeBefore.narrativeText,
+          chosenText: chosenOption?.choiceText,
+        }
+      : null;
 
     try {
       const response = await choiceMutation.mutateAsync(choiceId);
@@ -114,8 +130,12 @@ export default function ChroniclesPage() {
           rollDetails: response.rollDetails,
           nextNode: response.newNode,
           rewards: response.rewards,
+          historyEntry,
         });
       } else {
+        if (historyEntry) {
+          setSceneHistory((prev) => [...prev, historyEntry]);
+        }
         setLastRewards(response.rewards ?? null);
       }
     } catch (error) {
@@ -125,6 +145,9 @@ export default function ChroniclesPage() {
 
   const handleContinueAfterRoll = () => {
     if (pendingTransition) {
+      if (pendingTransition.historyEntry) {
+        setSceneHistory((prev) => [...prev, pendingTransition.historyEntry!]);
+      }
       setLastRewards(pendingTransition.rewards ?? null);
     }
     setPendingTransition(null);
@@ -136,29 +159,22 @@ export default function ChroniclesPage() {
       ? frozenNodeBeforeRoll
       : progressQuery.data?.currentNode ?? null;
 
-  const actionPulse: ChronicleActionPulse = choiceMutation.isPending
-    ? 'acting'
-    : pendingTransition?.rollDetails.verdictType === 'CRITICAL'
-      ? 'critical'
-      : pendingTransition?.rollDetails.verdictType === 'SUCCESS'
-        ? 'success'
-        : pendingTransition?.rollDetails.verdictType === 'MESSY_CRITICAL'
-          ? 'messy'
-          : pendingTransition?.rollDetails.verdictType === 'FAILURE' ||
-              pendingTransition?.rollDetails.verdictType === 'BESTIAL_FAILURE'
-            ? 'failure'
-            : 'idle';
+  const isInStage = Boolean(selectedAdventureId);
 
   return (
-    <GameShell characterId={characterId} activeTab="chronicles">
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 pb-28 space-y-5">
-        {errorMessage && (
-          <AlertBanner variant="error" className="mb-2">
-            {errorMessage}
-          </AlertBanner>
-        )}
+    <GameShell
+      characterId={characterId}
+      activeTab="chronicles"
+      hideBottomNav={isInStage}
+    >
+      {!isInStage ? (
+        <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 pb-28 space-y-5">
+          {errorMessage && (
+            <AlertBanner variant="error" className="mb-2">
+              {errorMessage}
+            </AlertBanner>
+          )}
 
-        {!selectedAdventureId ? (
           <ChroniclesLobby
             adventures={adventuresQuery.data ?? []}
             isLoading={adventuresQuery.isLoading}
@@ -166,14 +182,18 @@ export default function ChroniclesPage() {
             onSelectAdventure={handleOpenAdventure}
             onResetAdventure={handleResetFromLobby}
           />
-        ) : progressQuery.isLoading ? (
+        </main>
+      ) : progressQuery.isLoading ? (
+        <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 pb-12">
           <Card className="flex flex-col items-center justify-center gap-3 py-20 border-lead bg-charcoal/85">
             <Loader2 className="h-8 w-8 animate-spin text-gold-bright" />
             <span className="font-mono text-xs uppercase tracking-[0.2em] text-parchment-muted">
               Carregando cena da crônica...
             </span>
           </Card>
-        ) : progressQuery.isError || !progressQuery.data || !displayedNode ? (
+        </main>
+      ) : progressQuery.isError || !progressQuery.data || !displayedNode ? (
+        <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 pb-12">
           <Card className="p-8 text-center border-lead bg-charcoal/85 space-y-4">
             <h2 className="font-decorative text-xl text-gold-bright">
               Não foi possível abrir esta crônica
@@ -187,26 +207,35 @@ export default function ChroniclesPage() {
               </Button>
             </div>
           </Card>
-        ) : (
+        </main>
+      ) : (
+        <div className="h-[100dvh] w-full overflow-hidden">
+          {errorMessage && (
+            <div className="fixed top-16 left-1/2 z-40 w-full max-w-xl -translate-x-1/2 px-4">
+              <AlertBanner variant="error">{errorMessage}</AlertBanner>
+            </div>
+          )}
+
           <VisualNovelStage
             characterId={characterId}
             character={characterQuery.data ?? null}
             adventure={progressQuery.data.adventure}
             currentNode={displayedNode}
             lastRewards={lastRewards}
-            actionPulse={actionPulse}
+            sceneHistory={sceneHistory}
             isSubmittingChoice={choiceMutation.isPending}
             isResetting={resetMutation.isPending}
             onBackToLobby={handleBackToLobby}
             onChoose={handleChoose}
             onReset={handleResetInStage}
           />
-        )}
-      </main>
+        </div>
+      )}
 
       <StoryDiceRollModal
         open={Boolean(pendingTransition)}
         rollDetails={pendingTransition?.rollDetails ?? null}
+        rewards={pendingTransition?.rewards ?? null}
         onContinue={handleContinueAfterRoll}
       />
     </GameShell>

@@ -13,6 +13,7 @@ export interface GameShellProps {
   characterId: string;
   activeTab: GameShellTab;
   currentZoneSlug?: string | null;
+  hideBottomNav?: boolean;
   children: ReactNode;
 }
 
@@ -20,6 +21,7 @@ export function GameShell({
   characterId,
   activeTab,
   currentZoneSlug,
+  hideBottomNav = false,
   children,
 }: GameShellProps) {
   const { data: character, isLoading: loadingChar } = useCharacterDetailQuery(characterId);
@@ -61,16 +63,18 @@ export function GameShell({
 
       {children}
 
-      <GameBottomNav
-        characterId={characterId}
-        activeTab={activeTab}
-        zones={zones}
-        currentZoneId={currentContext?.zone.id ?? null}
-        havenZoneId={havenContext?.zone.id ?? null}
-        havenZoneSlug={havenContext?.zoneSlug ?? null}
-        currentZoneSlug={currentZoneSlug}
-        isAwayFromHaven={isAwayFromHaven}
-      />
+      {!hideBottomNav && (
+        <GameBottomNav
+          characterId={characterId}
+          activeTab={activeTab}
+          zones={zones}
+          currentZoneId={currentContext?.zone.id ?? null}
+          havenZoneId={havenContext?.zone.id ?? null}
+          havenZoneSlug={havenContext?.zoneSlug ?? null}
+          currentZoneSlug={currentZoneSlug}
+          isAwayFromHaven={isAwayFromHaven}
+        />
+      )}
     </div>
   );
 }
