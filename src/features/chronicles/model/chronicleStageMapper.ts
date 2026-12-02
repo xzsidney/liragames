@@ -1,22 +1,19 @@
-import type { StoryNode } from '@/features/chronicles/types/story';
+import type {
+  StoryChoice,
+  StoryNode,
+  StoryThemeActionType,
+  StoryThemeAtmosphereType,
+  StoryThemeBackdropType,
+  StoryThemeRightActorType,
+} from '@/features/chronicles/types/story';
 
-export type ChronicleSceneBackdrop = 'alley' | 'room' | 'corridor' | 'sewer' | 'salon';
+export type ChronicleSceneBackdrop = StoryThemeBackdropType;
 
-export type ChronicleSceneAtmosphere =
-  | 'rain'
-  | 'leaves'
-  | 'window_rain'
-  | 'flicker'
-  | 'sewer_mist'
-  | 'gold_dust';
+export type ChronicleSceneAtmosphere = StoryThemeAtmosphereType;
 
-export type ChronicleRightActor =
-  | 'victim'
-  | 'vampire_noble'
-  | 'guard'
-  | 'informant'
-  | 'phone'
-  | 'none';
+export type ChronicleRightActor = StoryThemeRightActorType;
+
+export type ChronicleActionType = StoryThemeActionType;
 
 export type ChronicleActiveSpeakerSide = 'left' | 'right' | 'narrator';
 
@@ -27,6 +24,8 @@ export interface ChronicleStageScene {
   rightActor: ChronicleRightActor;
   activeSpeakerSide: ChronicleActiveSpeakerSide;
   speakerLabel: string;
+  actionType: ChronicleActionType;
+  actionLabel: string | null;
 }
 
 function normalizeText(value?: string | null): string {
@@ -58,7 +57,19 @@ const BACKDROP_LABELS: Record<ChronicleSceneBackdrop, string> = {
   salon: 'SALÃO DA CORTE',
 };
 
-const ROOM_KEYWORDS = ['quarto', 'cama', 'apartamento', 'despertar', 'refugio', 'alcapao'] as const;
+const ROOM_KEYWORDS = [
+  'quarto',
+  'sala',
+  'cozinha',
+  'escritorio',
+  'casa',
+  'banheiro',
+  'cama',
+  'apartamento',
+  'despertar',
+  'refugio',
+  'alcapao',
+] as const;
 const CORRIDOR_KEYWORDS = ['corredor', 'porta', 'escada', 'predio', 'delegacia', 'carro'] as const;
 const SEWER_KEYWORDS = ['esgoto', 'tunel', 'subterraneo', 'galpao', 'catacumba'] as const;
 const SALON_KEYWORDS = ['leilao', 'salao', 'clube', 'corte', 'elisio', 'festa', 'coquetel'] as const;
@@ -197,19 +208,74 @@ export function resolveActiveSpeakerSide(
   return 'narrator';
 }
 
+const ACTION_LABELS: Record<ChronicleActionType, string | null> = {
+  dialogue: null,
+  investigation: '🔍 INVESTIGAÇÃO',
+  combat: '⚔ COMBATE',
+  stealth: '👁 FURTIVIDADE',
+  feeding: '🩸 CAÇADA',
+  travel: '👣 DESLOCAMENTO',
+};
+
+function inferActionTypeFromChoice(choice?: StoryChoice | null): ChronicleActionType {
+  if (!choice) return 'dialogue';
+  if (choice.theme?.actionType) return choice.theme.actionType;
+
+  const skillNorm = normalizeText(choice.skillReq);
+  const textNorm = normalizeText(choice.choiceText);
+  const combined = `${skillNorm} ${textNorm}`;
+
+  if (includesAny(combined, ['investigacao', 'percepcao', 'analis', 'procur', 'examin', 'vasculh'])) {
+    return 'investigation';
+  }
+  if (includesAny(combined, ['briga', 'armas', 'atac', 'lut', 'golpe', 'combate', 'dispar'])) {
+    return 'combat';
+  }
+  if (includesAny(combined, ['furtividade', 'escond', 'esgueir', 'silencio'])) {
+    return 'stealth';
+  }
+  if (includesAny(combined, ['mord', 'sangue', 'aliment', 'cacar', 'predador'])) {
+    return 'feeding';
+  }
+  return 'dialogue';
+}
+
 export function mapStoryNodeToStageScene(
   node: StoryNode,
   adventureTitle?: string | null,
   characterName?: string | null,
+  activeChoice?: StoryChoice | null,
 ): ChronicleStageScene {
-  const backdrop = resolveChronicleBackdrop(node, adventureTitle);
-  const atmosphere = resolveChronicleAtmosphere(backdrop, node.id);
-  const rightActor = resolveChronicleRightActor(node);
+  const nodeTheme = node.theme ?? null;
+  const choiceTheme = activeChoice?.theme ?? null;
+
+  const backdrop =
+    choiceTheme?.backdropType ??
+    nodeTheme?.backdropType ??
+    resolveChronicleBackdrop(node, adventureTitle);
+
+  const atmosphere =
+    choiceTheme?.atmosphereType ??
+    nodeTheme?.atmosphereType ??
+    resolveChronicleAtmosphere(backdrop, node.id);
+
+  const inferredRightActor = resolveChronicleRightActor(node);
+  const rightActor =
+    choiceTheme?.defaultRightActor && choiceTheme.defaultRightActor !== 'none'
+      ? choiceTheme.defaultRightActor
+      : nodeTheme?.defaultRightActor && inferredRightActor === 'none'
+        ? nodeTheme.defaultRightActor
+        : inferredRightActor;
+
   const activeSpeakerSide = resolveActiveSpeakerSide(
     node.speakerName,
     rightActor,
     characterName,
   );
+
+  const actionType: ChronicleActionType =
+    choiceTheme?.actionType ??
+    (activeChoice ? inferActionTypeFromChoice(activeChoice) : nodeTheme?.actionType ?? 'dialogue');
 
   const rawSpeaker = node.speakerName?.trim();
   const speakerLabel = rawSpeaker ? rawSpeaker.toUpperCase() : 'O NARRADOR';
@@ -221,5 +287,7 @@ export function mapStoryNodeToStageScene(
     rightActor,
     activeSpeakerSide,
     speakerLabel,
+    actionType,
+    actionLabel: ACTION_LABELS[actionType],
   };
 }

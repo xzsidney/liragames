@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
   mapStoryNodeToStageScene,
+  type ChronicleActionType,
   type ChronicleActiveSpeakerSide,
   type ChronicleRightActor,
   type ChronicleSceneAtmosphere,
   type ChronicleSceneBackdrop,
 } from '@/features/chronicles/model/chronicleStageMapper';
-import type { StoryNode } from '@/features/chronicles/types/story';
+import type { StoryChoice, StoryNode } from '@/features/chronicles/types/story';
 import { cn } from '@/shared/lib/cn';
 
 export type ChronicleActionPulse =
@@ -22,6 +23,7 @@ export interface ChronicleLiveStageCanvasProps {
   adventureTitle?: string | null;
   characterName?: string | null;
   hunger: number;
+  activeChoice?: StoryChoice | null;
   actionPulse?: ChronicleActionPulse;
   className?: string;
 }
@@ -93,34 +95,50 @@ function drawPlayerVampireActor(
   frameTick: number,
   isSpeaking: boolean,
   isActing: boolean,
+  actionType: ChronicleActionType,
   reducedMotion: boolean,
 ) {
-  const breath = reducedMotion ? 0 : Math.sin(frameTick * 0.055) * 1.6;
-  const capeSway = reducedMotion ? 0 : Math.sin(frameTick * 0.07) * 4.5 + (isActing ? 6 : 0);
+  const isStealth = actionType === 'stealth';
+  const isInvestigating = actionType === 'investigation';
+  const isCombat = actionType === 'combat';
+  const isFeeding = actionType === 'feeding';
+  const crouchY = isStealth ? 8 : 0;
+
+  const breath = reducedMotion
+    ? 0
+    : Math.sin(frameTick * (isCombat ? 0.14 : 0.055)) * (isCombat ? 2.4 : 1.6);
+  const capeSway = reducedMotion
+    ? 0
+    : Math.sin(frameTick * (isCombat || actionType === 'travel' ? 0.14 : 0.07)) * 4.5 +
+      (isActing || isCombat ? 7 : 0);
 
   ctx.save();
 
   // Aura vampírica / foco quando falando ou agindo
-  const auraRadius = isActing ? 66 : isSpeaking ? 60 : 48;
-  const aura = ctx.createRadialGradient(x, groundY - 46, 6, x, groundY - 46, auraRadius);
+  const auraRadius = isActing || isCombat || isFeeding ? 66 : isSpeaking ? 60 : isStealth ? 34 : 48;
+  const aura = ctx.createRadialGradient(x, groundY - 46 + crouchY, 6, x, groundY - 46 + crouchY, auraRadius);
   aura.addColorStop(
     0,
-    isActing
-      ? 'rgba(201, 168, 76, 0.34)'
-      : isSpeaking
-        ? 'rgba(201, 168, 76, 0.26)'
-        : 'rgba(138, 3, 3, 0.32)',
+    isCombat || isFeeding
+      ? 'rgba(220, 38, 38, 0.36)'
+      : isActing
+        ? 'rgba(201, 168, 76, 0.34)'
+        : isSpeaking
+          ? 'rgba(201, 168, 76, 0.26)'
+          : isStealth
+            ? 'rgba(138, 3, 3, 0.16)'
+            : 'rgba(138, 3, 3, 0.32)',
   );
   aura.addColorStop(1, 'rgba(13, 13, 15, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(x, groundY - 46, auraRadius, 0, Math.PI * 2);
+  ctx.arc(x, groundY - 46 + crouchY, auraRadius, 0, Math.PI * 2);
   ctx.fill();
 
   // Capa carmesim fluida
   ctx.fillStyle = '#5c070b';
   ctx.beginPath();
-  ctx.moveTo(x - 5, groundY - 62 + breath);
+  ctx.moveTo(x - 5, groundY - 62 + breath + crouchY);
   ctx.lineTo(x - 34 - capeSway, groundY - 8);
   ctx.lineTo(x + 6, groundY - 12);
   ctx.closePath();
@@ -133,30 +151,77 @@ function drawPlayerVampireActor(
   // Cabeça pálida & olhos rubros
   ctx.fillStyle = '#f3efe6';
   ctx.beginPath();
-  ctx.arc(x, groundY - 72 + breath, 10, 0, Math.PI * 2);
+  ctx.arc(x, groundY - 72 + breath + crouchY, 10, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#ef4444';
-  ctx.fillRect(x + 3.5, groundY - 74 + breath, 3.5, 2.2);
+  ctx.fillRect(x + 3.5, groundY - 74 + breath + crouchY, 3.5, 2.2);
 
   // Tronco e pernas
   ctx.fillStyle = '#141419';
-  ctx.fillRect(x - 9, groundY - 60 + breath, 18, 36);
+  ctx.fillRect(x - 9, groundY - 60 + breath + crouchY, 18, 36 - crouchY * 0.5);
   ctx.fillStyle = '#0d0d11';
-  ctx.fillRect(x - 7, groundY - 24, 6, 24);
-  ctx.fillRect(x + 1, groundY - 24, 6, 24);
+  const stride =
+    !reducedMotion && (isInvestigating || actionType === 'travel' || isCombat)
+      ? Math.sin(frameTick * (isCombat ? 0.2 : 0.1)) * 4
+      : 0;
+  ctx.fillRect(x - 7 + stride, groundY - 24, 6, 24);
+  ctx.fillRect(x + 1 - stride, groundY - 24, 6, 24);
 
   // Gola alta estilizada
   ctx.fillStyle = '#8A0303';
   ctx.beginPath();
-  ctx.moveTo(x - 10, groundY - 60 + breath);
-  ctx.lineTo(x - 14, groundY - 69 + breath);
-  ctx.lineTo(x - 4, groundY - 61 + breath);
+  ctx.moveTo(x - 10, groundY - 60 + breath + crouchY);
+  ctx.lineTo(x - 14, groundY - 69 + breath + crouchY);
+  ctx.lineTo(x - 4, groundY - 61 + breath + crouchY);
   ctx.closePath();
   ctx.fill();
 
-  if (isSpeaking) {
-    drawSpeechDotsBubble(ctx, x, groundY - 94 + breath, frameTick, reducedMotion);
+  // Lanterna com cone de luz varrendo o cômodo na investigação
+  if (isInvestigating) {
+    const sweepAngle = reducedMotion ? 0.15 : Math.sin(frameTick * 0.045) * 0.35 + 0.12;
+    const handX = x + 12;
+    const handY = groundY - 42 + breath;
+    const beamLen = 145;
+    const tipX = handX + Math.cos(sweepAngle) * beamLen;
+    const tipY = handY + Math.sin(sweepAngle) * beamLen * 0.55;
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(handX - 3, handY - 2, 12, 4.5);
+
+    const beamGrad = ctx.createRadialGradient(handX + 8, handY, 4, tipX, tipY, 110);
+    beamGrad.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
+    beamGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.16)');
+    beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(handX + 8, handY);
+    ctx.lineTo(tipX - 18, tipY - 34);
+    ctx.lineTo(tipX + 26, tipY + 34);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brilho de pista no chão
+    const cluePulse = reducedMotion ? 0.8 : 0.45 + Math.sin(frameTick * 0.12) * 0.45;
+    ctx.fillStyle = `rgba(229, 199, 107, ${cluePulse})`;
+    ctx.beginPath();
+    ctx.arc(tipX - 8, groundY - 6, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Braço em guarda/golpe no combate
+  if (isCombat) {
+    const punch = reducedMotion ? 8 : Math.max(0, Math.sin(frameTick * 0.22)) * 16;
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(x + 6, groundY - 50 + breath, 14 + punch, 5);
+    ctx.fillStyle = '#f3efe6';
+    ctx.beginPath();
+    ctx.arc(x + 21 + punch, groundY - 47.5 + breath, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (isSpeaking && !isCombat && !isInvestigating) {
+    drawSpeechDotsBubble(ctx, x, groundY - 94 + breath + crouchY, frameTick, reducedMotion);
   }
 
   ctx.restore();
@@ -766,6 +831,7 @@ export function ChronicleLiveStageCanvas({
   adventureTitle,
   characterName,
   hunger,
+  activeChoice = null,
   actionPulse = 'idle',
   className,
 }: ChronicleLiveStageCanvasProps) {
@@ -774,8 +840,8 @@ export function ChronicleLiveStageCanvas({
   const staticDrawRef = useRef<(() => void) | null>(null);
 
   const scene = useMemo(
-    () => mapStoryNodeToStageScene(node, adventureTitle, characterName),
-    [node, adventureTitle, characterName],
+    () => mapStoryNodeToStageScene(node, adventureTitle, characterName, activeChoice),
+    [node, adventureTitle, characterName, activeChoice],
   );
 
   const simRef = useRef<{
@@ -783,6 +849,7 @@ export function ChronicleLiveStageCanvas({
     atmosphere: ChronicleSceneAtmosphere;
     rightActor: ChronicleRightActor;
     activeSpeakerSide: ChronicleActiveSpeakerSide;
+    actionType: ChronicleActionType;
     actionPulse: ChronicleActionPulse;
     flashStrength: number;
     flashColor: string;
@@ -792,6 +859,7 @@ export function ChronicleLiveStageCanvas({
     atmosphere: scene.atmosphere,
     rightActor: scene.rightActor,
     activeSpeakerSide: scene.activeSpeakerSide,
+    actionType: scene.actionType,
     actionPulse,
     flashStrength: 0,
     flashColor: 'rgba(201, 168, 76, 0.25)',
@@ -824,6 +892,7 @@ export function ChronicleLiveStageCanvas({
       atmosphere: scene.atmosphere,
       rightActor: scene.rightActor,
       activeSpeakerSide: scene.activeSpeakerSide,
+      actionType: scene.actionType,
       actionPulse,
       flashStrength,
       flashColor,
@@ -898,11 +967,25 @@ export function ChronicleLiveStageCanvas({
       const h = stageHeight;
       const groundY = h - 54;
 
-      // Passo à frente suave quando processando escolha
-      const targetStep = sim.actionPulse === 'acting' ? Math.min(54, w * 0.08) : 0;
+      // Passo à frente / patrulha / avanço de combate
+      const isCombat = sim.actionType === 'combat';
+      const isInvestigating = sim.actionType === 'investigation';
+      const isFeeding = sim.actionType === 'feeding';
+
+      const baseStep =
+        sim.actionPulse === 'acting'
+          ? Math.min(54, w * 0.08)
+          : isCombat
+            ? Math.min(w * 0.16, 130) + (reducedMotion ? 0 : Math.sin(frameTick * 0.18) * 14)
+            : isInvestigating
+              ? Math.min(w * 0.18, 150) + (reducedMotion ? 0 : Math.sin(frameTick * 0.025) * 48)
+              : isFeeding
+                ? Math.min(w * 0.15, 115)
+                : 0;
+
       playerStepOffset = reducedMotion
-        ? targetStep
-        : playerStepOffset + (targetStep - playerStepOffset) * 0.14;
+        ? baseStep
+        : playerStepOffset + (baseStep - playerStepOffset) * 0.12;
 
       // 1. Cenário Vetorial Noir
       switch (sim.backdrop) {
@@ -926,7 +1009,12 @@ export function ChronicleLiveStageCanvas({
 
       // 2. Atores Silhueta (Esquerda = Jogador Vampiro, Direita = NPC/Alvo)
       const leftActorX = Math.max(72, w * 0.22) + playerStepOffset;
-      const rightActorX = Math.min(w - 72, w * 0.78);
+      const combatRightPull = isCombat
+        ? Math.min(w * 0.16, 130) + (reducedMotion ? 0 : Math.cos(frameTick * 0.18) * 10)
+        : 0;
+      const rightActorX = Math.min(w - 72, w * 0.78) - combatRightPull;
+      const effectiveRightActor: ChronicleRightActor =
+        isCombat && sim.rightActor === 'none' ? 'guard' : sim.rightActor;
 
       drawPlayerVampireActor(
         ctx,
@@ -935,18 +1023,40 @@ export function ChronicleLiveStageCanvas({
         frameTick,
         sim.activeSpeakerSide === 'left',
         sim.actionPulse === 'acting',
+        sim.actionType,
         reducedMotion,
       );
 
       drawRightActor(
         ctx,
-        sim.rightActor,
+        effectiveRightActor,
         rightActorX,
         groundY,
         frameTick,
         sim.activeSpeakerSide === 'right',
         reducedMotion,
       );
+
+      // Faíscas de impacto no centro durante combate
+      if (isCombat && !reducedMotion) {
+        const clashCycle = frameTick % 34;
+        if (clashCycle < 10) {
+          const midX = (leftActorX + rightActorX) * 0.5;
+          const midY = groundY - 46;
+          ctx.save();
+          ctx.strokeStyle = clashCycle % 2 === 0 ? '#fde047' : '#ef4444';
+          ctx.lineWidth = 1.6;
+          for (let s = 0; s < 5; s++) {
+            const ang = (s / 5) * Math.PI * 2 + frameTick * 0.2;
+            const len = 8 + clashCycle * 1.4;
+            ctx.beginPath();
+            ctx.moveTo(midX + Math.cos(ang) * 4, midY + Math.sin(ang) * 4);
+            ctx.lineTo(midX + Math.cos(ang) * len, midY + Math.sin(ang) * len);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
 
       // 3. Partículas & Atmosfera da Cena
       if (!reducedMotion) {
@@ -1115,11 +1225,21 @@ export function ChronicleLiveStageCanvas({
 
       {/* HUD Minimalista sobre o Canvas */}
       <div className="pointer-events-none absolute top-3 inset-x-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-gold-antique/40 bg-[#0D0D0F]/85 px-3 py-1 backdrop-blur-md">
-          <span className="h-1.5 w-1.5 rounded-full bg-gold-bright" aria-hidden="true" />
-          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gold-bright">
-            {scene.backdropLabel}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-gold-antique/40 bg-[#0D0D0F]/85 px-3 py-1 backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-gold-bright" aria-hidden="true" />
+            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gold-bright">
+              {scene.backdropLabel}
+            </span>
+          </div>
+
+          {scene.actionLabel && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-blood-neon/45 bg-[#0D0D0F]/85 px-3 py-1 backdrop-blur-md">
+              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-parchment">
+                {scene.actionLabel}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="inline-flex items-center gap-2 rounded-full border border-gold-antique/40 bg-[#0D0D0F]/85 px-3 py-1 backdrop-blur-md">

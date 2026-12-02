@@ -5,6 +5,48 @@ export type StoryVerdictType =
   | 'FAILURE'
   | 'BESTIAL_FAILURE';
 
+export type StoryThemeActionType =
+  | 'dialogue'
+  | 'investigation'
+  | 'combat'
+  | 'stealth'
+  | 'feeding'
+  | 'travel';
+
+export type StoryThemeBackdropType =
+  | 'alley'
+  | 'room'
+  | 'corridor'
+  | 'sewer'
+  | 'salon';
+
+export type StoryThemeAtmosphereType =
+  | 'rain'
+  | 'window_rain'
+  | 'leaves'
+  | 'flicker'
+  | 'sewer_mist'
+  | 'gold_dust';
+
+export type StoryThemeRightActorType =
+  | 'none'
+  | 'informant'
+  | 'victim'
+  | 'vampire_noble'
+  | 'guard'
+  | 'phone';
+
+export interface StoryTheme {
+  id: string;
+  slug: string;
+  name: string;
+  actionType: StoryThemeActionType;
+  backdropType: StoryThemeBackdropType;
+  atmosphereType: StoryThemeAtmosphereType;
+  defaultRightActor: StoryThemeRightActorType;
+  description?: string | null;
+}
+
 export interface StoryAdventureSummary {
   id: string;
   title: string;
@@ -28,6 +70,8 @@ export interface StoryChoice {
   successNodeId?: string | null;
   failureNodeId?: string | null;
   customStyle?: string | null;
+  themeId?: string | null;
+  theme?: StoryTheme | null;
 }
 
 export interface StoryNode {
@@ -39,6 +83,8 @@ export interface StoryNode {
   leftCharacterImageUrl?: string | null;
   rightCharacterImageUrl?: string | null;
   isEnding: boolean;
+  themeId?: string | null;
+  theme?: StoryTheme | null;
   choices: StoryChoice[];
 }
 

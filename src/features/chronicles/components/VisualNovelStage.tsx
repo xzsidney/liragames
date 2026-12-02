@@ -58,10 +58,17 @@ export function VisualNovelStage({
   onReset,
 }: VisualNovelStageProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [hoveredChoiceId, setHoveredChoiceId] = useState<string | null>(null);
+  const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
 
   const hunger = Math.max(0, Math.min(5, character?.hunger ?? 1));
   const resolvedPulse: ChronicleActionPulse =
     actionPulse ?? (isSubmittingChoice ? 'acting' : 'idle');
+
+  const activeChoice =
+    currentNode.choices.find(
+      (c) => c.id === (isSubmittingChoice ? selectedChoiceId : hoveredChoiceId),
+    ) ?? null;
 
   const hasRewards = Boolean(
     lastRewards &&
@@ -153,6 +160,7 @@ export function VisualNovelStage({
           adventureTitle={adventure.title}
           characterName={character?.name}
           hunger={hunger}
+          activeChoice={activeChoice}
           actionPulse={resolvedPulse}
         />
 
@@ -212,7 +220,14 @@ export function VisualNovelStage({
                       key={choice.id}
                       type="button"
                       disabled={isSubmittingChoice || isResetting}
-                      onClick={() => onChoose(choice.id)}
+                      onMouseEnter={() => setHoveredChoiceId(choice.id)}
+                      onMouseLeave={() => setHoveredChoiceId((prev) => (prev === choice.id ? null : prev))}
+                      onFocus={() => setHoveredChoiceId(choice.id)}
+                      onBlur={() => setHoveredChoiceId((prev) => (prev === choice.id ? null : prev))}
+                      onClick={() => {
+                        setSelectedChoiceId(choice.id);
+                        onChoose(choice.id);
+                      }}
                       className={cn(
                         'group w-full rounded-xl border p-4 text-left transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed',
                         isBloodStyle
