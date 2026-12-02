@@ -115,3 +115,98 @@
     animation: none !important;
   }
 }
+
+/* ==================== ACESSIBILIDADE ADMIN / GM STUDIO ==================== */
+.gm-studio-root {
+  --gm-font-base: 16px;
+}
+
+.gm-studio-root.gm-font-large {
+  --gm-font-base: 19px;
+}
+
+.gm-studio-root.gm-font-xlarge {
+  --gm-font-base: 22px;
+}
+
+.gm-studio-root.gm-font-large .gm-readable,
+.gm-studio-root.gm-font-large p,
+.gm-studio-root.gm-font-large li,
+.gm-studio-root.gm-font-large input,
+.gm-studio-root.gm-font-large select,
+.gm-studio-root.gm-font-large textarea {
+  font-size: var(--gm-font-base);
+  line-height: 1.65;
+}
+
+.gm-studio-root.gm-font-xlarge .gm-readable,
+.gm-studio-root.gm-font-xlarge p,
+.gm-studio-root.gm-font-xlarge li,
+.gm-studio-root.gm-font-xlarge input,
+.gm-studio-root.gm-font-xlarge select,
+.gm-studio-root.gm-font-xlarge textarea {
+  font-size: var(--gm-font-base);
+  line-height: 1.7;
+}
+
+.gm-studio-root.gm-font-large label,
+.gm-studio-root.gm-font-large button {
+  font-size: 0.98rem;
+}
+
+.gm-studio-root.gm-font-xlarge label,
+.gm-studio-root.gm-font-xlarge button {
+  font-size: 1.08rem;
+}
+
+.gm-studio-root.gm-high-contrast {
+  background-color: #000000;
+  color: #ffffff;
+}
+
+.gm-studio-root.gm-high-contrast .bg-charcoal,
+.gm-studio-root.gm-high-contrast .bg-charcoal\/80,
+.gm-studio-root.gm-high-contrast .bg-charcoal\/85,
+.gm-studio-root.gm-high-contrast .bg-surface,
+.gm-studio-root.gm-high-contrast .bg-obsidian,
+.gm-studio-root.gm-high-contrast .bg-obsidian\/95,
+.gm-studio-root.gm-high-contrast .bg-obsidian\/90 {
+  background-color: #050505 !important;
+}
+
+.gm-studio-root.gm-high-contrast .border-lead,
+.gm-studio-root.gm-high-contrast .gold-border,
+.gm-studio-root.gm-high-contrast .gold-border-accent {
+  border-color: #ffd166 !important;
+  border-width: 1.5px;
+}
+
+.gm-studio-root.gm-high-contrast .text-parchment,
+.gm-studio-root.gm-high-contrast .text-parchment-warm {
+  color: #ffffff !important;
+}
+
+.gm-studio-root.gm-high-contrast .text-parchment-muted {
+  color: #e5e7eb !important;
+}
+
+.gm-studio-root.gm-high-contrast h1,
+.gm-studio-root.gm-high-contrast h2,
+.gm-studio-root.gm-high-contrast h3,
+.gm-studio-root.gm-high-contrast h4,
+.gm-studio-root.gm-high-contrast .text-gold-bright {
+  color: #ffe066 !important;
+}
+
+.gm-studio-root.gm-high-contrast input,
+.gm-studio-root.gm-high-contrast select,
+.gm-studio-root.gm-high-contrast textarea {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+  border-color: #ffd166 !important;
+}
+
+.gm-studio-root.gm-high-contrast :focus-visible {
+  outline: 3px solid #ffe066 !important;
+  outline-offset: 2px;
+}

@@ -1,0 +1,675 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import httpClient from '@/shared/api/httpClient';
+import type {
+  CompendiumLocation,
+  DefinitionAttributeItem,
+  DefinitionClanItem,
+  DefinitionDisciplineItem,
+  DefinitionSkillItem,
+  GmMissionIdle,
+  GmOverviewResponse,
+  GmPlayerSummary,
+  GmStoryAdventure,
+  GmStoryChoice,
+  GmStoryNode,
+  GmStoryTheme,
+  HunterCatalog,
+  MageCatalog,
+  PopulationDetailResponse,
+  PopulationListResponse,
+  WerewolfCatalog,
+  WorldRelationType,
+  WorldSpeciesType,
+} from '@/features/gm/types/gmTypes';
+
+export const GM_QUERY_KEYS = {
+  overview: ['gm-overview'] as const,
+  locations: ['gm-locations'] as const,
+  populationList: ['gm-population-list'] as const,
+  populationDetail: (species?: string, id?: string) =>
+    ['gm-population-detail', species, id] as const,
+  players: ['gm-players'] as const,
+  missions: ['gm-missions-idle'] as const,
+  adventures: ['gm-story-adventures'] as const,
+  adventureDetail: (id?: string) => ['gm-story-adventure-detail', id] as const,
+  themes: ['gm-story-themes'] as const,
+  clans: ['def-clans'] as const,
+  attributes: ['def-attributes'] as const,
+  skills: ['def-skills'] as const,
+  disciplines: ['def-disciplines'] as const,
+  werewolfCatalog: ['world-catalog-werewolf'] as const,
+  hunterCatalog: ['world-catalog-hunter'] as const,
+  mageCatalog: ['world-catalog-mage'] as const,
+};
+
+// ==================== UPLOAD DE MÍDIA ====================
+
+export async function uploadGmImage(
+  file: File,
+  folder: 'characters' | 'stories' = 'characters',
+): Promise<string> {
+  const formData = new FormData();
+  formData.append('folder', folder);
+  formData.append('avatar', file);
+
+  const { data } = await httpClient.post<{ url: string }>('/api/upload/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data.url;
+}
+
+// ==================== OVERVIEW & LOCAIS ====================
+
+export function useGmOverviewQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.overview,
+    queryFn: async () => {
+      const { data } = await httpClient.get<GmOverviewResponse>('/api/gm/dashboard/overview');
+      return data;
+    },
+  });
+}
+
+export function useCompendiumLocationsQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.locations,
+    queryFn: async () => {
+      const { data } = await httpClient.get<CompendiumLocation[]>('/api/gm/compendium/locations');
+      return Array.isArray(data) ? data : [];
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+// ==================== CATÁLOGOS DE REGRAS ====================
+
+export function useDefinitionClansQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.clans,
+    queryFn: async () => {
+      const { data } = await httpClient.get<DefinitionClanItem[]>('/api/definition-clans');
+      return Array.isArray(data) ? data : [];
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useDefinitionAttributesQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.attributes,
+    queryFn: async () => {
+      const { data } = await httpClient.get<DefinitionAttributeItem[]>(
+        '/api/definition-attributes',
+      );
+      return Array.isArray(data) ? data : [];
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useDefinitionSkillsQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.skills,
+    queryFn: async () => {
+      const { data } = await httpClient.get<DefinitionSkillItem[]>('/api/definition-skills');
+      return Array.isArray(data) ? data : [];
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useDefinitionDisciplinesQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.disciplines,
+    queryFn: async () => {
+      const { data } = await httpClient.get<DefinitionDisciplineItem[]>(
+        '/api/definition-disciplines',
+      );
+      return Array.isArray(data) ? data : [];
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useWerewolfCatalogQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.werewolfCatalog,
+    queryFn: async () => {
+      const { data } = await httpClient.get<WerewolfCatalog>('/api/world/catalogs/werewolf');
+      return data;
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useHunterCatalogQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.hunterCatalog,
+    queryFn: async () => {
+      const { data } = await httpClient.get<HunterCatalog>('/api/world/catalogs/hunter');
+      return data;
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useMageCatalogQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.mageCatalog,
+    queryFn: async () => {
+      const { data } = await httpClient.get<MageCatalog>('/api/world/catalogs/mage');
+      return data;
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+// ==================== POPULAÇÃO MULTI-ESPÉCIE ====================
+
+export function usePopulationListQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.populationList,
+    queryFn: async () => {
+      const { data } = await httpClient.get<PopulationListResponse>('/api/gm/population');
+      return data;
+    },
+  });
+}
+
+export function usePopulationDetailQuery(
+  species?: WorldSpeciesType | null,
+  id?: string | null,
+) {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.populationDetail(species ?? undefined, id ?? undefined),
+    queryFn: async () => {
+      const { data } = await httpClient.get<PopulationDetailResponse>(
+        `/api/gm/population/${species}/${id}`,
+      );
+      return data;
+    },
+    enabled: Boolean(species && id),
+  });
+}
+
+export function useCreatePopulationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      species,
+      payload,
+    }: {
+      species: WorldSpeciesType;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.post<PopulationDetailResponse>(
+        `/api/gm/population/${species}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.populationList });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useUpdatePopulationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      species,
+      id,
+      payload,
+    }: {
+      species: WorldSpeciesType;
+      id: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.put<PopulationDetailResponse>(
+        `/api/gm/population/${species}/${id}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: (updated, variables) => {
+      queryClient.setQueryData(
+        GM_QUERY_KEYS.populationDetail(variables.species, variables.id),
+        updated,
+      );
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.populationList });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.players });
+    },
+  });
+}
+
+export function useDeletePopulationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      species,
+      id,
+    }: {
+      species: WorldSpeciesType;
+      id: string;
+    }) => {
+      await httpClient.delete(`/api/gm/population/${species}/${id}`);
+    },
+    onSuccess: (_res, variables) => {
+      queryClient.removeQueries({
+        queryKey: GM_QUERY_KEYS.populationDetail(variables.species, variables.id),
+      });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.populationList });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.players });
+    },
+  });
+}
+
+export function useCreateRelationshipMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      sourceType: WorldSpeciesType;
+      sourceId: string;
+      targetType: WorldSpeciesType;
+      targetId: string;
+      relationType: WorldRelationType;
+      affinity?: number;
+      notesJson?: Record<string, unknown> | null;
+    }) => {
+      const { data } = await httpClient.post('/api/gm/population/relationships', payload);
+      return data;
+    },
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.populationDetail(vars.sourceType, vars.sourceId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.populationDetail(vars.targetType, vars.targetId),
+      });
+    },
+  });
+}
+
+export function useDeleteRelationshipMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      relationshipId,
+    }: {
+      relationshipId: string;
+      species: WorldSpeciesType;
+      entityId: string;
+    }) => {
+      await httpClient.delete(`/api/gm/population/relationships/${relationshipId}`);
+    },
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.populationDetail(vars.species, vars.entityId),
+      });
+    },
+  });
+}
+
+// ==================== JOGADORES ====================
+
+export function useGmPlayersQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.players,
+    queryFn: async () => {
+      const { data } = await httpClient.get<GmPlayerSummary[]>('/api/gm/players');
+      return Array.isArray(data) ? data : [];
+    },
+  });
+}
+
+export function useGrantPlayerLocationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      characterId,
+      locationId,
+      status,
+    }: {
+      characterId: string;
+      locationId: string;
+      status: 'RUMOR' | 'DISCOVERED';
+    }) => {
+      const { data } = await httpClient.post(`/api/gm/players/${characterId}/locations`, {
+        locationId,
+        status,
+      });
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.players });
+    },
+  });
+}
+
+// ==================== MISSÕES AFK ====================
+
+export function useGmMissionsQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.missions,
+    queryFn: async () => {
+      const { data } = await httpClient.get<GmMissionIdle[]>('/api/gm/missions-idle');
+      return Array.isArray(data) ? data : [];
+    },
+  });
+}
+
+export function useCreateGmMissionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const { data } = await httpClient.post<GmMissionIdle>('/api/gm/missions-idle', payload);
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.missions });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useUpdateGmMissionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.put<GmMissionIdle>(
+        `/api/gm/missions-idle/${id}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.missions });
+    },
+  });
+}
+
+export function useDeleteGmMissionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await httpClient.delete(`/api/gm/missions-idle/${id}`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.missions });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useCreateMissionActionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      missionId,
+      payload,
+    }: {
+      missionId: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.post(
+        `/api/gm/missions-idle/${missionId}/actions`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.missions });
+    },
+  });
+}
+
+export function useUpdateMissionActionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      actionId,
+      payload,
+    }: {
+      actionId: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.put(
+        `/api/gm/missions-idle/actions/${actionId}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.missions });
+    },
+  });
+}
+
+export function useDeleteMissionActionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (actionId: string) => {
+      await httpClient.delete(`/api/gm/missions-idle/actions/${actionId}`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.missions });
+    },
+  });
+}
+
+// ==================== CRÔNICAS SOLO ====================
+
+export function useGmAdventuresQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.adventures,
+    queryFn: async () => {
+      const { data } = await httpClient.get<GmStoryAdventure[]>('/api/gm/story/adventures');
+      return Array.isArray(data) ? data : [];
+    },
+  });
+}
+
+export function useGmAdventureDetailQuery(adventureId?: string | null) {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.adventureDetail(adventureId ?? undefined),
+    queryFn: async () => {
+      const { data } = await httpClient.get<GmStoryAdventure>(
+        `/api/gm/story/adventures/${adventureId}`,
+      );
+      return data;
+    },
+    enabled: Boolean(adventureId),
+  });
+}
+
+export function useGmStoryThemesQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.themes,
+    queryFn: async () => {
+      const { data } = await httpClient.get<GmStoryTheme[]>('/api/gm/story/themes');
+      return Array.isArray(data) ? data : [];
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useCreateAdventureMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      title: string;
+      description?: string;
+      maxCompletions?: number | null;
+    }) => {
+      const { data } = await httpClient.post<GmStoryAdventure>(
+        '/api/gm/story/adventures',
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.adventures });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useUpdateAdventureMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.put<GmStoryAdventure>(
+        `/api/gm/story/adventures/${id}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.adventures });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.adventureDetail(vars.id) });
+    },
+  });
+}
+
+export function useDeleteAdventureMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await httpClient.delete(`/api/gm/story/adventures/${id}`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.adventures });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useCreateStoryNodeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const { data } = await httpClient.post<GmStoryNode>('/api/gm/story/nodes', payload);
+      return data;
+    },
+    onSuccess: (node) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.adventureDetail(node.adventureId),
+      });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.adventures });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useUpdateStoryNodeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      adventureId: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.put<GmStoryNode>(`/api/gm/story/nodes/${id}`, payload);
+      return data;
+    },
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.adventureDetail(vars.adventureId),
+      });
+    },
+  });
+}
+
+export function useDeleteStoryNodeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }: { id: string; adventureId: string }) => {
+      await httpClient.delete(`/api/gm/story/nodes/${id}`);
+    },
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.adventureDetail(vars.adventureId),
+      });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.adventures });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useCreateStoryChoiceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      payload,
+    }: {
+      adventureId: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.post<GmStoryChoice>('/api/gm/story/choices', payload);
+      return data;
+    },
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.adventureDetail(vars.adventureId),
+      });
+    },
+  });
+}
+
+export function useUpdateStoryChoiceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      adventureId: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const { data } = await httpClient.put<GmStoryChoice>(
+        `/api/gm/story/choices/${id}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.adventureDetail(vars.adventureId),
+      });
+    },
+  });
+}
+
+export function useDeleteStoryChoiceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }: { id: string; adventureId: string }) => {
+      await httpClient.delete(`/api/gm/story/choices/${id}`);
+    },
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: GM_QUERY_KEYS.adventureDetail(vars.adventureId),
+      });
+    },
+  });
+}

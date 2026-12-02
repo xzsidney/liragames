@@ -23,7 +23,7 @@ const ActiveMissionPage = lazy(() => import('@/features/missions/pages/ActiveMis
 const OperationsBoardPage = lazy(() => import('@/features/missions/pages/OperationsBoardPage'));
 const ChroniclesPage = lazy(() => import('@/features/chronicles/pages/ChroniclesPage'));
 const RumorsPage = lazy(() => import('@/features/rumors/pages/RumorsPage'));
-const GmPortalPreviewPage = lazy(() => import('@/features/gm/pages/GmPortalPreviewPage'));
+const GmStudioPage = lazy(() => import('@/features/gm/pages/GmStudioPage'));
 const ComingSoonPage = lazy(() => import('@/features/placeholders/ComingSoonPage'));
 
 function PageFallback() {
@@ -126,7 +126,7 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '/mestre',
-            element: withSuspense(<GmPortalPreviewPage />),
+            element: withSuspense(<GmStudioPage />),
           },
         ],
       },
