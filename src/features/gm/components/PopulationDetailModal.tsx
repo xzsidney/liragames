@@ -265,6 +265,9 @@ export function PopulationDetailModal({
                   <Badge variant={char.status === 'ALIVE' ? 'active' : 'blood'}>
                     {formatStatusLabel(char.status)}
                   </Badge>
+                  {Boolean(char.isProtected) && (
+                    <Badge variant="gold">🛡️ Protegido Canônico</Badge>
+                  )}
                   {char.activeSchedule && (
                     <Badge variant="muted">{formatScheduleLabel(char.activeSchedule)}</Badge>
                   )}

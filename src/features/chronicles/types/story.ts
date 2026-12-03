@@ -72,6 +72,10 @@ export interface StoryChoice {
   customStyle?: string | null;
   themeId?: string | null;
   theme?: StoryTheme | null;
+  requiredMoney?: number | null;
+  requiredEquipmentId?: string | null;
+  requiredEquipmentName?: string | null;
+  directorOutcomeTag?: string | null;
 }
 
 export interface StoryNode {
@@ -85,6 +89,10 @@ export interface StoryNode {
   isEnding: boolean;
   themeId?: string | null;
   theme?: StoryTheme | null;
+  requiredNpcSpecies?: string | null;
+  requiredNpcId?: string | null;
+  fallbackDeadNodeId?: string | null;
+  routedViaDeadNpc?: boolean;
   choices: StoryChoice[];
 }
 
@@ -133,6 +141,7 @@ export interface StoryChoiceResponse {
   rollDetails: StoryRollDetails | null;
   newNode: StoryNode | null;
   rewards: StoryRewards | null;
+  directorNotes?: string[];
   progress: StoryProgress | null;
   character: unknown;
 }

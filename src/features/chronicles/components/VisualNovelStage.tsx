@@ -261,6 +261,21 @@ export function VisualNovelStage({
       const choice = currentNode.choices[num - 1];
       if (!choice) return;
 
+      const missingMoney = Boolean(
+        choice.requiredMoney &&
+          choice.requiredMoney > 0 &&
+          (character?.money ?? 0) < choice.requiredMoney,
+      );
+      const missingEq = Boolean(
+        choice.requiredEquipmentId &&
+          !(character?.CharacterVampireEquipments ?? []).some(
+            (eq: any) =>
+              eq.definitionEquipmentId === choice.requiredEquipmentId &&
+              (eq.quantity ?? 1) > 0,
+          ),
+      );
+      if (missingMoney || missingEq) return;
+
       e.preventDefault();
       setSelectedChoiceId(choice.id);
       onChoose(choice.id);
@@ -460,6 +475,11 @@ export function VisualNovelStage({
                   transition={{ duration: 0.28 }}
                   className="flex flex-col gap-3.5"
                 >
+                  {currentNode.routedViaDeadNpc && (
+                    <div className="rounded-lg border border-amber-500/45 bg-amber-950/40 px-3.5 py-2 font-sans text-xs text-amber-200">
+                      ⚠️ <strong>Mundo Compartilhado:</strong> O contato original desta cena já morreu em Nocturna — você seguiu pela rota alternativa da cena do crime.
+                    </div>
+                  )}
                   {narrativeBlocks.map((block, idx) => (
                     <article key={idx} className="flex flex-col gap-1">
                       {block.speaker && (
@@ -526,11 +546,25 @@ export function VisualNovelStage({
                       .join(' + ')
                       .toUpperCase();
 
+                    const requiredMoney = choice.requiredMoney ?? 0;
+                    const missingMoney =
+                      requiredMoney > 0 && (character?.money ?? 0) < requiredMoney;
+                    const requiredEquipmentId = choice.requiredEquipmentId ?? null;
+                    const ownedEquipment = requiredEquipmentId
+                      ? (character?.CharacterVampireEquipments ?? []).some(
+                          (eq: any) =>
+                            eq.definitionEquipmentId === requiredEquipmentId &&
+                            (eq.quantity ?? 1) > 0,
+                        )
+                      : true;
+                    const missingEquipment = Boolean(requiredEquipmentId && !ownedEquipment);
+                    const isLockedByResource = missingMoney || missingEquipment;
+
                     return (
                       <button
                         key={choice.id}
                         type="button"
-                        disabled={isSubmittingChoice || isResetting}
+                        disabled={isSubmittingChoice || isResetting || isLockedByResource}
                         onMouseEnter={() => setHoveredChoiceId(choice.id)}
                         onMouseLeave={() =>
                           setHoveredChoiceId((prev) =>
@@ -581,6 +615,39 @@ export function VisualNovelStage({
                                 </span>
                               )}
                               <span>{body}</span>
+
+                              {(requiredMoney > 0 || requiredEquipmentId) && (
+                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                  {requiredMoney > 0 && (
+                                    <span
+                                      className={cn(
+                                        'inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-semibold',
+                                        missingMoney
+                                          ? 'border-red-500/60 bg-red-950/70 text-red-200'
+                                          : 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200',
+                                      )}
+                                    >
+                                      {missingMoney
+                                        ? `🔒 Requer R$ ${requiredMoney.toLocaleString('pt-BR')} (consiga em Missões AFK)`
+                                        : `💵 Requer R$ ${requiredMoney.toLocaleString('pt-BR')}`}
+                                    </span>
+                                  )}
+                                  {requiredEquipmentId && (
+                                    <span
+                                      className={cn(
+                                        'inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-semibold',
+                                        missingEquipment
+                                          ? 'border-red-500/60 bg-red-950/70 text-red-200'
+                                          : 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200',
+                                      )}
+                                    >
+                                      {missingEquipment
+                                        ? `🔒 Requer ${choice.requiredEquipmentName || 'Item Especial'} — consiga em Missões AFK`
+                                        : `🎒 Possui: ${choice.requiredEquipmentName || 'Item Especial'}`}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
 

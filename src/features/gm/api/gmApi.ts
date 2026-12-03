@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import httpClient from '@/shared/api/httpClient';
 import type {
+  CompendiumEquipmentItem,
   CompendiumLocation,
   DefinitionAttributeItem,
   DefinitionClanItem,
@@ -18,6 +19,9 @@ import type {
   PopulationDetailResponse,
   PopulationListResponse,
   WerewolfCatalog,
+  WorldDirectorRuleItem,
+  WorldDistrictStateItem,
+  WorldNewsFeedItem,
   WorldRelationType,
   WorldSpeciesType,
 } from '@/features/gm/types/gmTypes';
@@ -25,6 +29,7 @@ import type {
 export const GM_QUERY_KEYS = {
   overview: ['gm-overview'] as const,
   locations: ['gm-locations'] as const,
+  equipments: ['gm-compendium-equipments'] as const,
   populationList: ['gm-population-list'] as const,
   populationDetail: (species?: string, id?: string) =>
     ['gm-population-detail', species, id] as const,
@@ -40,6 +45,9 @@ export const GM_QUERY_KEYS = {
   werewolfCatalog: ['world-catalog-werewolf'] as const,
   hunterCatalog: ['world-catalog-hunter'] as const,
   mageCatalog: ['world-catalog-mage'] as const,
+  wdNews: ['gm-wd-news'] as const,
+  wdRules: ['gm-wd-rules'] as const,
+  wdDistricts: ['gm-wd-districts'] as const,
 };
 
 // ==================== UPLOAD DE MÍDIA ====================
@@ -599,6 +607,8 @@ export function useUpdateStoryNodeMutation() {
   });
 }
 
+
+
 export function useDeleteStoryNodeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -635,6 +645,8 @@ export function useCreateStoryChoiceMutation() {
   });
 }
 
+
+
 export function useUpdateStoryChoiceMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -660,6 +672,8 @@ export function useUpdateStoryChoiceMutation() {
   });
 }
 
+
+
 export function useDeleteStoryChoiceMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -670,6 +684,163 @@ export function useDeleteStoryChoiceMutation() {
       void queryClient.invalidateQueries({
         queryKey: GM_QUERY_KEYS.adventureDetail(vars.adventureId),
       });
+    },
+  });
+}
+
+
+
+// ==================== COMPÊNDIO DE EQUIPAMENTOS ====================
+
+export function useCompendiumEquipmentsQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.equipments,
+    queryFn: async () => {
+      const { data } = await httpClient.get<CompendiumEquipmentItem[]>('/api/gm/compendium/equipments');
+      return Array.isArray(data) ? data : [];
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+// ==================== WORLD DIRECTOR (GM) ====================
+
+export function useGmWorldDirectorNewsQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.wdNews,
+    queryFn: async () => {
+      const { data } = await httpClient.get<WorldNewsFeedItem[]>('/api/world/news?limit=50');
+      return Array.isArray(data) ? data : [];
+    },
+  });
+}
+
+export function useGmPublishNewsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      channel: string;
+      severity: string;
+      districtId?: string | null;
+      headline: string;
+      body: string;
+      expiresInHours?: number;
+    }) => {
+      const { data } = await httpClient.post<WorldNewsFeedItem>('/api/gm/world-director/news', payload);
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdNews });
+    },
+  });
+}
+
+export function useGmDeleteNewsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await httpClient.delete(`/api/gm/world-director/news/${id}`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdNews });
+    },
+  });
+}
+
+export function useGmWorldDirectorRulesQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.wdRules,
+    queryFn: async () => {
+      const { data } = await httpClient.get<WorldDirectorRuleItem[]>('/api/gm/world-director/rules');
+      return Array.isArray(data) ? data : [];
+    },
+  });
+}
+
+export function useGmCreateRuleMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const { data } = await httpClient.post<WorldDirectorRuleItem>('/api/gm/world-director/rules', payload);
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdRules });
+    },
+  });
+}
+
+export function useGmUpdateRuleMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: Record<string, unknown> }) => {
+      const { data } = await httpClient.put<WorldDirectorRuleItem>(`/api/gm/world-director/rules/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdRules });
+    },
+  });
+}
+
+export function useGmDeleteRuleMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await httpClient.delete(`/api/gm/world-director/rules/${id}`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdRules });
+    },
+  });
+}
+
+export function useGmWorldDirectorDistrictsQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.wdDistricts,
+    queryFn: async () => {
+      const { data } = await httpClient.get<WorldDistrictStateItem[]>('/api/gm/world-director/districts');
+      return Array.isArray(data) ? data : [];
+    },
+  });
+}
+
+export function useGmUpdateDistrictStateMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      districtId,
+      payload,
+    }: {
+      districtId: string;
+      payload: { heatLevel?: number; scarcity?: number };
+    }) => {
+      const { data } = await httpClient.put<WorldDistrictStateItem>(
+        `/api/gm/world-director/districts/${districtId}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdDistricts });
+    },
+  });
+}
+
+export function useGmRunMaintenanceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await httpClient.post<{
+        expiredTags: number;
+        cooledDistricts: number;
+        repopulatedMortals: number;
+      }>('/api/gm/world-director/maintenance');
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdDistricts });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.populationList });
     },
   });
 }

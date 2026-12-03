@@ -5,6 +5,7 @@ import {
   BookOpen,
   Compass,
   Crown,
+  Flame,
   LayoutDashboard,
   MapPin,
   Radar,
@@ -27,6 +28,7 @@ import { PopulationDetailModal } from '@/features/gm/components/PopulationDetail
 import { PopulationTab } from '@/features/gm/components/PopulationTab';
 import { PlayersTab } from '@/features/gm/components/PlayersTab';
 import { StoriesTab } from '@/features/gm/components/StoriesTab';
+import { WorldDirectorTab } from '@/features/gm/components/WorldDirectorTab';
 import type { GmTabKey, WorldSpeciesType } from '@/features/gm/types/gmTypes';
 import { AppShell } from '@/shared/layout/AppShell';
 import { cn } from '@/shared/lib/cn';
@@ -41,6 +43,7 @@ const TABS: Array<{ key: GmTabKey; label: string; icon: typeof LayoutDashboard }
   { key: 'players', label: 'Jogadores', icon: Compass },
   { key: 'missions', label: 'Missões AFK', icon: Radar },
   { key: 'stories', label: 'Crônicas Solo', icon: BookOpen },
+  { key: 'world-director', label: 'Diretor de Mundo', icon: Flame },
 ];
 
 const VALID_TABS = new Set<GmTabKey>([
@@ -50,6 +53,7 @@ const VALID_TABS = new Set<GmTabKey>([
   'players',
   'missions',
   'stories',
+  'world-director',
 ]);
 
 export default function GmStudioPage() {
@@ -231,6 +235,8 @@ export default function GmStudioPage() {
           {activeTab === 'missions' && <MissionsTab locations={locations} />}
 
           {activeTab === 'stories' && <StoriesTab />}
+
+          {activeTab === 'world-director' && <WorldDirectorTab locations={locations} />}
         </div>
 
         {/* Modais Globais dentro do escopo de acessibilidade */}

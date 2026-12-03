@@ -69,6 +69,7 @@ export function PopulationEditForm({
     (character.activeSchedule as ActiveScheduleType) || 'BOTH',
   );
   const [isNpc, setIsNpc] = useState(Boolean(character.isNpc ?? true));
+  const [isProtected, setIsProtected] = useState(Boolean(character.isProtected ?? false));
   const [homeLocationId, setHomeLocationId] = useState(String(character.homeLocationId ?? ''));
   const [currentLocationId, setCurrentLocationId] = useState(
     String(character.currentLocationId ?? ''),
@@ -195,6 +196,7 @@ export function PopulationEditForm({
       status,
       threatTier: Math.max(1, Math.min(5, Number(threatTier) || 1)),
       isNpc,
+      isProtected,
       homeLocationId: homeLocationId || null,
       currentLocationId: currentLocationId || null,
       avatarUrl: avatarUrl.trim() || null,
@@ -392,6 +394,18 @@ export function PopulationEditForm({
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="flex items-end pb-3">
+          <label className="inline-flex items-center gap-2 font-sans text-sm text-parchment cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isProtected}
+              onChange={(e) => setIsProtected(e.target.checked)}
+              className="h-4 w-4 accent-amber-400"
+            />
+            🛡️ Protegido Canônico (Imune a Soft-Death)
+          </label>
         </div>
 
         <div className="space-y-1.5">

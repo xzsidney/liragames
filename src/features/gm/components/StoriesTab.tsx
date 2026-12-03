@@ -3,6 +3,7 @@ import { BookOpen, Edit3, Flag, GitBranch, Loader2, Plus, Save, Trash2, Upload }
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
   uploadGmImage,
+  useCompendiumEquipmentsQuery,
   useCreateAdventureMutation,
   useCreateStoryChoiceMutation,
   useCreateStoryNodeMutation,
@@ -14,6 +15,7 @@ import {
   useGmAdventureDetailQuery,
   useGmAdventuresQuery,
   useGmStoryThemesQuery,
+  usePopulationListQuery,
   useUpdateAdventureMutation,
   useUpdateStoryChoiceMutation,
   useUpdateStoryNodeMutation,
@@ -30,6 +32,8 @@ export function StoriesTab() {
   const themesQuery = useGmStoryThemesQuery();
   const attrsQuery = useDefinitionAttributesQuery();
   const skillsQuery = useDefinitionSkillsQuery();
+  const equipmentsQuery = useCompendiumEquipmentsQuery();
+  const populationQuery = usePopulationListQuery();
 
   const [selectedAdventureId, setSelectedAdventureId] = useState<string | null>(null);
   const adventureDetailQuery = useGmAdventureDetailQuery(selectedAdventureId);
@@ -60,6 +64,9 @@ export function StoriesTab() {
   const [nodeLeftUrl, setNodeLeftUrl] = useState('');
   const [nodeRightUrl, setNodeRightUrl] = useState('');
   const [nodeIsEnding, setNodeIsEnding] = useState(false);
+  const [nodeReqNpcSpecies, setNodeReqNpcSpecies] = useState('');
+  const [nodeReqNpcId, setNodeReqNpcId] = useState('');
+  const [nodeFallbackDeadId, setNodeFallbackDeadId] = useState('');
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
 
   // Form da Escolha
@@ -72,6 +79,9 @@ export function StoriesTab() {
   const [choiceSuccessNodeId, setChoiceSuccessNodeId] = useState('');
   const [choiceFailureNodeId, setChoiceFailureNodeId] = useState('');
   const [choiceThemeId, setChoiceThemeId] = useState('');
+  const [choiceRequiredMoney, setChoiceRequiredMoney] = useState('');
+  const [choiceRequiredEquipmentId, setChoiceRequiredEquipmentId] = useState('');
+  const [choiceDirectorTag, setChoiceDirectorTag] = useState('');
 
   const [feedback, setFeedback] = useState<{
     variant: 'success' | 'error';
@@ -181,6 +191,9 @@ export function StoriesTab() {
     setNodeLeftUrl('');
     setNodeRightUrl('');
     setNodeIsEnding(false);
+    setNodeReqNpcSpecies('');
+    setNodeReqNpcId('');
+    setNodeFallbackDeadId('');
     setShowNodeForm(true);
   };
 
@@ -193,6 +206,9 @@ export function StoriesTab() {
     setNodeLeftUrl(node.leftCharacterImageUrl ?? '');
     setNodeRightUrl(node.rightCharacterImageUrl ?? '');
     setNodeIsEnding(Boolean(node.isEnding));
+    setNodeReqNpcSpecies(node.requiredNpcSpecies ?? '');
+    setNodeReqNpcId(node.requiredNpcId ?? '');
+    setNodeFallbackDeadId(node.fallbackDeadNodeId ?? '');
     setShowNodeForm(true);
   };
 
@@ -226,6 +242,9 @@ export function StoriesTab() {
       leftCharacterImageUrl: nodeLeftUrl.trim() || null,
       rightCharacterImageUrl: nodeRightUrl.trim() || null,
       isEnding: nodeIsEnding,
+      requiredNpcSpecies: nodeReqNpcSpecies || null,
+      requiredNpcId: nodeReqNpcId || null,
+      fallbackDeadNodeId: nodeFallbackDeadId || null,
     };
 
     if (editingNodeId) {
@@ -265,6 +284,13 @@ export function StoriesTab() {
       setChoiceSuccessNodeId(existing.successNodeId ?? '');
       setChoiceFailureNodeId(existing.failureNodeId ?? '');
       setChoiceThemeId(existing.themeId ?? '');
+      setChoiceRequiredMoney(
+        existing.requiredMoney !== null && existing.requiredMoney !== undefined
+          ? String(existing.requiredMoney)
+          : '',
+      );
+      setChoiceRequiredEquipmentId(existing.requiredEquipmentId ?? '');
+      setChoiceDirectorTag(existing.directorOutcomeTag ?? '');
     } else {
       setEditingChoiceId(null);
       setChoiceText('');
@@ -274,6 +300,9 @@ export function StoriesTab() {
       setChoiceSuccessNodeId('');
       setChoiceFailureNodeId('');
       setChoiceThemeId('');
+      setChoiceRequiredMoney('');
+      setChoiceRequiredEquipmentId('');
+      setChoiceDirectorTag('');
     }
   };
 
@@ -290,6 +319,9 @@ export function StoriesTab() {
       successNodeId: choiceSuccessNodeId || null,
       failureNodeId: choiceFailureNodeId || null,
       themeId: choiceThemeId || null,
+      requiredMoney: choiceRequiredMoney.trim() ? Number(choiceRequiredMoney) : null,
+      requiredEquipmentId: choiceRequiredEquipmentId || null,
+      directorOutcomeTag: choiceDirectorTag || null,
     };
 
     if (editingChoiceId) {
@@ -557,6 +589,77 @@ export function StoriesTab() {
                           />
                           Cena Final (Ending)
                         </label>
+                      </div>
+                    </div>
+
+                    {/* Rota A / Rota B (NPC Conectado ao World Director) */}
+                    <div className="rounded-xl border border-lead bg-obsidian p-3.5 space-y-3">
+                      <span className="block font-serif text-xs font-bold uppercase tracking-wider text-amber-300">
+                        Conexão com NPC Vivo (Rota A ALIVE / Rota B DEAD)
+                      </span>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                            Espécie do NPC
+                          </label>
+                          <select
+                            value={nodeReqNpcSpecies}
+                            onChange={(e) => {
+                              setNodeReqNpcSpecies(e.target.value);
+                              setNodeReqNpcId('');
+                            }}
+                            className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment"
+                          >
+                            <option value="">Nenhum NPC vinculado</option>
+                            <option value="HUMAN">Humano</option>
+                            <option value="VAMPIRE">Vampiro</option>
+                            <option value="HUNTER">Caçador</option>
+                            <option value="WEREWOLF">Lobisomem</option>
+                            <option value="MAGE">Mago</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                            NPC Referenciado
+                          </label>
+                          <select
+                            value={nodeReqNpcId}
+                            onChange={(e) => setNodeReqNpcId(e.target.value)}
+                            disabled={!nodeReqNpcSpecies}
+                            className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment disabled:opacity-50"
+                          >
+                            <option value="">Selecione um NPC...</option>
+                            {(populationQuery.data?.items ?? [])
+                              .filter((p) => !nodeReqNpcSpecies || p.species === nodeReqNpcSpecies)
+                              .map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name} ({p.status})
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                            Cena Fallback se DEAD (Rota B)
+                          </label>
+                          <select
+                            value={nodeFallbackDeadId}
+                            onChange={(e) => setNodeFallbackDeadId(e.target.value)}
+                            disabled={!nodeReqNpcId}
+                            className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment disabled:opacity-50"
+                          >
+                            <option value="">Sem desvio</option>
+                            {nodes
+                              .filter((n) => n.id !== editingNodeId)
+                              .map((n, idx) => (
+                                <option key={n.id} value={n.id}>
+                                  Cena #{idx + 1}: {n.narrativeText.slice(0, 30)}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
                       </div>
                     </div>
 
@@ -881,6 +984,53 @@ export function StoriesTab() {
                                       {t.name}
                                     </option>
                                   ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            {/* Requisitos de Preparo & Impacto no World Director */}
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-1">
+                              <Input
+                                label="Dinheiro Exigido (R$)"
+                                type="number"
+                                min={0}
+                                placeholder="Ex: 1000"
+                                value={choiceRequiredMoney}
+                                onChange={(e) => setChoiceRequiredMoney(e.target.value)}
+                              />
+
+                              <div className="space-y-1.5">
+                                <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                                  Equipamento Exigido
+                                </label>
+                                <select
+                                  value={choiceRequiredEquipmentId}
+                                  onChange={(e) => setChoiceRequiredEquipmentId(e.target.value)}
+                                  className="w-full rounded-xl border border-lead bg-obsidian px-3 py-2.5 text-sm text-parchment"
+                                >
+                                  <option value="">Nenhum item exigido</option>
+                                  {(equipmentsQuery.data ?? []).map((eq) => (
+                                    <option key={eq.id} value={eq.id}>
+                                      {eq.name} ({eq.type})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                                  Efeito no World Director
+                                </label>
+                                <select
+                                  value={choiceDirectorTag}
+                                  onChange={(e) => setChoiceDirectorTag(e.target.value)}
+                                  className="w-full rounded-xl border border-lead bg-obsidian px-3 py-2.5 text-sm text-parchment"
+                                >
+                                  <option value="">Nenhum efeito automático</option>
+                                  <option value="KILL_TARGET">KILL_TARGET (Soft-Death no NPC da cena)</option>
+                                  <option value="SPARE_TARGET">SPARE_TARGET (Poupar alvo)</option>
+                                  <option value="BRIBE">BRIBE (Suborno / Limpa Tags de Procurado)</option>
+                                  <option value="CLEANUP_TAGS">CLEANUP_TAGS (Arquivar ocorrências)</option>
                                 </select>
                               </div>
                             </div>

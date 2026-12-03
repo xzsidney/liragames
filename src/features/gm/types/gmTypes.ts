@@ -22,7 +22,8 @@ export type GmTabKey =
   | 'districts'
   | 'players'
   | 'missions'
-  | 'stories';
+  | 'stories'
+  | 'world-director';
 
 export interface SpeciesMeta {
   species: WorldSpeciesType;
@@ -155,6 +156,7 @@ export interface UnifiedPopulationItem {
   activeSchedule: ActiveScheduleType;
   isNpc: boolean;
   isUnique: boolean;
+  isProtected?: boolean;
   currentLocationId: string | null;
   homeLocationId: string | null;
 }
@@ -341,6 +343,9 @@ export interface GmStoryChoice {
   customStyle?: string | null;
   themeId?: string | null;
   theme?: GmStoryTheme | null;
+  requiredMoney?: number | null;
+  requiredEquipmentId?: string | null;
+  directorOutcomeTag?: string | null;
 }
 
 export interface GmStoryNode {
@@ -354,7 +359,61 @@ export interface GmStoryNode {
   isEnding: boolean;
   themeId?: string | null;
   theme?: GmStoryTheme | null;
+  requiredNpcSpecies?: string | null;
+  requiredNpcId?: string | null;
+  fallbackDeadNodeId?: string | null;
   choices?: GmStoryChoice[];
+}
+
+export interface CompendiumEquipmentItem {
+  id: string;
+  name: string;
+  type: string;
+  cost?: string | null;
+}
+
+export type WorldNewsChannel = 'TV_URGENT' | 'GAZETA' | 'SCHRECKNET';
+export type WorldNewsSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+
+export interface WorldNewsFeedItem {
+  id: string;
+  channel: WorldNewsChannel;
+  headline: string;
+  body: string;
+  severity: WorldNewsSeverity;
+  districtId?: string | null;
+  district?: { id: string; name: string } | null;
+  sourceType: 'AUTO_DIRECTOR' | 'GM_MANUAL';
+  incidentCount: number;
+  createdAt: string;
+}
+
+export interface WorldDirectorRuleItem {
+  id: string;
+  name: string;
+  triggerEvent: string;
+  targetMissionId?: string | null;
+  targetDistrictId?: string | null;
+  channel: WorldNewsChannel;
+  severity: WorldNewsSeverity;
+  headlineTemplates: string[];
+  bodyTemplates: string[];
+  applyTagCode?: string | null;
+  tagDurationMinutes?: number | null;
+  heatDelta: number;
+  cooldownMinutes: number;
+  unlockCleanupMissionId?: string | null;
+  isActive: boolean;
+}
+
+export interface WorldDistrictStateItem {
+  districtId: string;
+  districtName: string;
+  parentId?: string | null;
+  heatLevel: number;
+  scarcity: number;
+  lastIncidentAt?: string | null;
+  difficultyPenalty: number;
 }
 
 export interface GmStoryAdventure {
