@@ -1,4 +1,6 @@
+import httpClient from '@/shared/api/httpClient';
 import { parseJsonSafe } from '@/features/character/model/refugeVisuals';
+import type { ApiCharacterStatusTag } from '@/features/character/api/characterGameApi';
 import type {
   CharacterActivityItem,
   CharacterActivityResultData,
@@ -6,6 +8,8 @@ import type {
 } from '@/features/character/types/characterDetail';
 import type {
   CharacterStatusTag,
+  NewsChannel,
+  NewsSeverity,
   WorldDirectorFeedSnapshot,
   WorldNewsItem,
 } from '@/features/rumors/types/rumors';
@@ -215,43 +219,129 @@ export function buildCharacterStatusTags(
   return tags;
 }
 
+export interface ApiWorldNewsItem {
+  id: string;
+  channel: NewsChannel;
+  headline: string;
+  body: string;
+  severity: NewsSeverity;
+  districtId?: string | null;
+  district?: { id: string; name: string } | null;
+  sourceType: 'AUTO_DIRECTOR' | 'GM_MANUAL';
+  incidentCount?: number;
+  createdAt?: string;
+}
+
+export interface ApiWorldDistrictState {
+  id: string;
+  districtId: string;
+  heatLevel: number;
+  scarcity: number;
+  difficultyPenalty: number;
+  district?: { id: string; name: string } | null;
+}
+
+export async function fetchRealWorldNews(): Promise<ApiWorldNewsItem[]> {
+  const { data } = await httpClient.get<ApiWorldNewsItem[]>('/api/world/news');
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchRealWorldDistrictsState(): Promise<ApiWorldDistrictState[]> {
+  const { data } = await httpClient.get<ApiWorldDistrictState[]>('/api/world/districts-state');
+  return Array.isArray(data) ? data : [];
+}
+
 /**
- * Adapter síncrono atual (Fase Front-end):
- * Combina o feed editorial de Nocturna com ecos reais das últimas atividades do personagem.
+ * Combina notícias reais do World Director (`GET /api/world/news`),
+ * tags reais do personagem (`GET /api/character-vampires/:id/tags`) e estado dos bairros.
  */
 export function buildRumorsFeed(params: {
   activities?: CharacterActivityItem[];
   character?: CharacterDetail | null;
+  apiNews?: ApiWorldNewsItem[];
+  apiTags?: ApiCharacterStatusTag[];
+  districtStates?: ApiWorldDistrictState[];
 }): WorldDirectorFeedSnapshot {
+  const apiNews = params.apiNews ?? [];
   const activities = params.activities ?? [];
-  const echoes = activities
-    .slice(0, 4)
-    .map((act, idx) => buildEchoFromActivity(act, idx))
-    .filter((item): item is WorldNewsItem => item !== null);
 
-  const news = [...echoes, ...EDITORIAL_NOCTURNA_FEED];
-  const statusTags = buildCharacterStatusTags(params.character);
+  const realNewsItems: WorldNewsItem[] = apiNews.map((item) => {
+    const tags: string[] = [
+      item.sourceType === 'GM_MANUAL' ? 'Decreto da Corte' : 'Diretor de Mundo',
+    ];
+    if ((item.incidentCount ?? 1) > 1) {
+      tags.push(`${item.incidentCount} ocorrências`);
+    }
+    return {
+      id: item.id,
+      channel: item.channel,
+      headline: item.headline,
+      body: item.body,
+      severity: item.severity,
+      districtName: item.district?.name ?? undefined,
+      timestampLabel: formatRelativeTimeLabel(item.createdAt),
+      sourceType: item.sourceType === 'AUTO_DIRECTOR' ? 'CITY_FEED' : 'CITY_FEED',
+      tags,
+    };
+  });
+
+  const echoes =
+    realNewsItems.length > 0
+      ? []
+      : activities
+          .slice(0, 3)
+          .map((act, idx) => buildEchoFromActivity(act, idx))
+          .filter((item): item is WorldNewsItem => item !== null);
+
+  const news = [...realNewsItems, ...echoes, ...EDITORIAL_NOCTURNA_FEED];
+
+  const realTags: CharacterStatusTag[] = (params.apiTags ?? []).map((t) => ({
+    code: t.tagCode,
+    label: t.label,
+    description: t.description,
+    severity: t.severity,
+  }));
+  const derivedTags = buildCharacterStatusTags(params.character);
+  const statusTags = [...realTags, ...derivedTags];
+
+  const hotDistricts = (params.districtStates ?? []).filter((d) => d.heatLevel > 0);
+  const maxHeat = hotDistricts.reduce((max, d) => Math.max(max, d.heatLevel), 0);
+
+  let threatLevelLabel = 'Nível 1 • Cidade Sob Controle';
+  if (maxHeat >= 4) threatLevelLabel = `Nível ${maxHeat} • Cerco Crítico`;
+  else if (maxHeat >= 2) threatLevelLabel = `Nível ${maxHeat} • Vigilância Elevada`;
+  else if (maxHeat === 1) threatLevelLabel = 'Nível 1 • Alerta Pontual';
+  else if (realNewsItems.length === 0) threatLevelLabel = 'Nível 2 • Vigilância Padrão';
+
+  const threatSummary =
+    hotDistricts.length > 0
+      ? `Bairros em alerta: ${hotDistricts
+          .slice(0, 3)
+          .map((d) => `${d.district?.name ?? 'Setor'} (Heat ${d.heatLevel})`)
+          .join(' • ')}.`
+      : 'Sem incidentes recentes registrados pelo Diretor de Mundo nas últimas horas.';
 
   return {
     news,
     statusTags,
-    threatLevelLabel: 'Nível 4 • Vigilância Alta',
-    threatSummary: 'Édito do Sangue Limpo em vigor • Segunda Inquisição ativa na Zona Sul.',
+    threatLevelLabel,
+    threatSummary,
   };
 }
 
-/**
- * Contrato assíncrono pronto para a Fase Back-end do World Director (doc/GM_AUTOMATICO_WORLD_DIRECTOR.md).
- * Na integração futura, bastará substituir o corpo por `httpClient.get('/api/world/news', { params: { characterId } })`
- * sem alterar nenhum componente visual.
- */
 export async function fetchWorldNewsFeed(params: {
   characterId: string;
   activities?: CharacterActivityItem[];
   character?: CharacterDetail | null;
 }): Promise<WorldDirectorFeedSnapshot> {
+  const [apiNews, districtStates] = await Promise.all([
+    fetchRealWorldNews().catch(() => []),
+    fetchRealWorldDistrictsState().catch(() => []),
+  ]);
   return buildRumorsFeed({
     activities: params.activities,
     character: params.character,
+    apiNews,
+    districtStates,
   });
 }

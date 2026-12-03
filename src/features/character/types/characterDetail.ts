@@ -272,6 +272,16 @@ export interface IdleMissionDefinition {
   penaltiesJson?: MissionPenalties | string | null;
   Actions?: MissionIdleAction[];
   progression?: MissionProgressionResult;
+  cooldownMinutes?: number;
+  directorContext?: string | null;
+  worldDirector?: {
+    districtHeatLevel: number;
+    districtHeatPenalty: number;
+    characterTagPenalty: number;
+    totalDifficultyModifier: number;
+    blocksStreetOps: boolean;
+    cooldownRemainingSeconds: number;
+  };
 }
 
 export interface RadarDistrictAttributes {
@@ -295,6 +305,11 @@ export interface RadarDistrictNode {
   parentId: string | null;
   knownStatus: 'DISCOVERED' | 'RUMOR';
   attributes?: RadarDistrictAttributes | string | null;
+  worldState?: {
+    heatLevel: number;
+    scarcity: number;
+    difficultyPenalty: number;
+  };
   missions?: IdleMissionDefinition[];
 }
 

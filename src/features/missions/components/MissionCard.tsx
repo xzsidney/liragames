@@ -188,8 +188,12 @@ export function MissionCard({
   const parsedRewards = parseMissionRewardsAndPenalties(mission);
   const isDaytime = Boolean(nightStatus?.isDaytime);
   const isSunHazard = Boolean(nightStatus?.isSunHazardActive);
+  const wd = mission.worldDirector;
+  const isBlockedByTag = Boolean(wd?.blocksStreetOps);
+  const cooldownSeconds = wd?.cooldownRemainingSeconds ?? 0;
+  const isOnCooldown = cooldownSeconds > 0;
   const isBlockedByTimeOrState =
-    hasActiveMission || isDaytime || isSunHazard || isLockedByProgression;
+    hasActiveMission || isDaytime || isSunHazard || isLockedByProgression || isBlockedByTag || isOnCooldown;
 
   const categoryLabel =
     category === 'HUNT'
@@ -289,6 +293,31 @@ export function MissionCard({
               {mission.description}
             </p>
           </div>
+
+          {/* Alerta Dinâmico do World Director (Heat / Tag / Cooldown) */}
+          {wd && (wd.districtHeatLevel > 0 || wd.totalDifficultyModifier > 0 || isBlockedByTag || isOnCooldown) && (
+            <div
+              role="status"
+              className={cn(
+                'rounded-lg border px-2.5 py-1.5 font-sans text-[11px] font-medium leading-snug',
+                isBlockedByTag
+                  ? 'border-red-500/70 bg-red-950/75 text-red-100'
+                  : 'border-amber-400/65 bg-amber-950/65 text-amber-100',
+              )}
+            >
+              {isBlockedByTag ? (
+                <span>⛔ Bloqueada por condição ativa na ficha (ex: Ferido Grave / Detido).</span>
+              ) : isOnCooldown ? (
+                <span>⏳ Em recarga operacional: aguarde {Math.ceil(cooldownSeconds / 60)} min.</span>
+              ) : (
+                <span>
+                  ⚠️ Alerta no setor (Heat {wd.districtHeatLevel}/5):{' '}
+                  <strong className="text-amber-200">+{wd.totalDifficultyModifier} Dificuldade</strong>
+                  {wd.characterTagPenalty > 0 ? ' (inclui sua marca ativa)' : ''}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Parada da Ficha & Previsão do Relógio */}
           {(poolEstimate || nightStatus) && (
@@ -401,6 +430,16 @@ export function MissionCard({
             <>
               <Lock className="h-3 w-3" aria-hidden="true" />
               Bloqueada
+            </>
+          ) : isBlockedByTag ? (
+            <>
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Bloqueada por Condição
+            </>
+          ) : isOnCooldown ? (
+            <>
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Recarga ({Math.ceil(cooldownSeconds / 60)} min)
             </>
           ) : isDaytime || isSunHazard ? (
             <>

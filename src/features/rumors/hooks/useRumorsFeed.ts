@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   useCharacterActivitiesQuery,
   useCharacterDetailQuery,
+  useCharacterStatusTagsQuery,
   useNightStatusQuery,
   useRadarLocationsQuery,
 } from '@/features/character/hooks/useCharacterGame';
-import { buildRumorsFeed } from '@/features/rumors/api/rumorsAdapter';
+import {
+  buildRumorsFeed,
+  fetchRealWorldDistrictsState,
+  fetchRealWorldNews,
+} from '@/features/rumors/api/rumorsAdapter';
 import type { NewsChannel, NewsSeverity } from '@/features/rumors/types/rumors';
 
 export function useRumorsFeed(characterId: string) {
@@ -17,6 +23,17 @@ export function useRumorsFeed(characterId: string) {
   const nightQuery = useNightStatusQuery(characterId);
   const radarQuery = useRadarLocationsQuery(characterId);
   const activitiesQuery = useCharacterActivitiesQuery(characterId);
+  const tagsQuery = useCharacterStatusTagsQuery(characterId);
+  const worldNewsQuery = useQuery({
+    queryKey: ['world-director-news'],
+    queryFn: fetchRealWorldNews,
+    staleTime: 30_000,
+  });
+  const districtsStateQuery = useQuery({
+    queryKey: ['world-director-districts-state'],
+    queryFn: fetchRealWorldDistrictsState,
+    staleTime: 30_000,
+  });
 
   const character = characterQuery.data ?? null;
   const nightStatus = nightQuery.data ?? null;
@@ -28,8 +45,11 @@ export function useRumorsFeed(characterId: string) {
       buildRumorsFeed({
         activities,
         character,
+        apiNews: worldNewsQuery.data,
+        apiTags: tagsQuery.data,
+        districtStates: districtsStateQuery.data,
       }),
-    [activities, character],
+    [activities, character, worldNewsQuery.data, tagsQuery.data, districtsStateQuery.data],
   );
 
   const filteredNews = useMemo(() => {
@@ -83,6 +103,10 @@ export function useRumorsFeed(characterId: string) {
     setSeverityFilter,
     searchQuery,
     setSearchQuery,
-    isLoading: characterQuery.isLoading || activitiesQuery.isLoading,
+    isLoading:
+      characterQuery.isLoading ||
+      activitiesQuery.isLoading ||
+      worldNewsQuery.isLoading ||
+      tagsQuery.isLoading,
   };
 }

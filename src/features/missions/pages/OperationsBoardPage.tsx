@@ -14,6 +14,7 @@ import {
   useActiveMissionQuery,
   useAvailableMissionsQuery,
   useCharacterDetailQuery,
+  useCharacterStatusTagsQuery,
   useNightStatusQuery,
   useRadarLocationsQuery,
   useStartIdleMissionMutation,
@@ -53,6 +54,7 @@ export default function OperationsBoardPage() {
   const nightQuery = useNightStatusQuery(characterId);
   const radarQuery = useRadarLocationsQuery(characterId);
   const activeMissionQuery = useActiveMissionQuery(characterId);
+  const statusTagsQuery = useCharacterStatusTagsQuery(characterId);
   const missionsQuery = useAvailableMissionsQuery({
     characterId,
     discoveredOnly: true,
@@ -64,6 +66,7 @@ export default function OperationsBoardPage() {
   const nightStatus = nightQuery.data ?? null;
   const zones = radarQuery.data ?? [];
   const activeMission = activeMissionQuery.data ?? null;
+  const statusTags = statusTagsQuery.data ?? [];
   const allMissions = missionsQuery.data ?? [];
 
   const discoveredDistricts = useMemo(() => {
@@ -214,6 +217,27 @@ export default function OperationsBoardPage() {
         {errorMessage && (
           <AlertBanner variant="error" onDismiss={() => setErrorMessage(null)}>
             {errorMessage}
+          </AlertBanner>
+        )}
+
+        {statusTags.length > 0 && (
+          <AlertBanner variant="error">
+            <div className="space-y-1">
+              <strong className="block font-semibold">
+                Marcas Ativas do Diretor de Mundo ({statusTags.length}):
+              </strong>
+              <ul className="list-disc pl-4 space-y-0.5 text-xs">
+                {statusTags.map((tag) => (
+                  <li key={tag.id}>
+                    <strong>{tag.label}</strong>
+                    {tag.difficultyModifier > 0 ? ` (+${tag.difficultyModifier} Dificuldade)` : ''}
+                    {tag.blocksStreetOps ? ' — Operações de rua bloqueadas' : ''}
+                    {': '}
+                    {tag.description}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </AlertBanner>
         )}
 

@@ -7,6 +7,7 @@ import {
   fetchAvailableMissions,
   fetchCharacterActivities,
   fetchCharacterDetail,
+  fetchCharacterStatusTags,
   fetchNightStatus,
   fetchRadarLocations,
   hireRetainer,
@@ -25,6 +26,7 @@ export const characterQueryKeys = {
     ['available-idle-missions', characterId ?? 'all', discoveredOnly ? 'discovered' : 'all'] as const,
   activeMission: (characterId: string) => ['active-idle-mission', characterId] as const,
   activities: (characterId: string) => ['character-activities', characterId] as const,
+  statusTags: (characterId: string) => ['character-status-tags', characterId] as const,
 };
 
 export function useCharacterDetailQuery(characterId: string | undefined) {
@@ -89,6 +91,15 @@ export function useCharacterActivitiesQuery(characterId: string | undefined) {
     queryKey: characterQueryKeys.activities(characterId ?? ''),
     queryFn: () => fetchCharacterActivities(characterId!),
     enabled: Boolean(characterId),
+  });
+}
+
+export function useCharacterStatusTagsQuery(characterId: string | undefined) {
+  return useQuery({
+    queryKey: characterQueryKeys.statusTags(characterId ?? ''),
+    queryFn: () => fetchCharacterStatusTags(characterId!),
+    enabled: Boolean(characterId),
+    staleTime: 30_000,
   });
 }
 
@@ -193,6 +204,12 @@ export function useResolveIdleMissionMutation(characterId: string) {
       void queryClient.invalidateQueries({
         queryKey: characterQueryKeys.radarLocations(characterId),
       });
+      void queryClient.invalidateQueries({ queryKey: characterQueryKeys.statusTags(characterId) });
+      void queryClient.invalidateQueries({
+        queryKey: characterQueryKeys.availableMissions(characterId, true),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['world-director-news'] });
+      void queryClient.invalidateQueries({ queryKey: ['world-director-districts-state'] });
       void queryClient.invalidateQueries({ queryKey: MY_VAMPIRES_QUERY_KEY });
     },
   });

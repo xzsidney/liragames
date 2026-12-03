@@ -64,6 +64,31 @@ export async function fetchCharacterActivities(
   return Array.isArray(data) ? data : [];
 }
 
+export interface ApiCharacterStatusTag {
+  id: string;
+  characterId: string;
+  tagCode: string;
+  label: string;
+  description: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  blocksStreetOps: boolean;
+  difficultyModifier: number;
+  districtId?: string | null;
+  district?: { id: string; name: string } | null;
+  status: 'ACTIVE' | 'CLEARED' | 'EXPIRED';
+  expiresAt?: string | null;
+  createdAt?: string;
+}
+
+export async function fetchCharacterStatusTags(
+  characterId: string,
+): Promise<ApiCharacterStatusTag[]> {
+  const { data } = await httpClient.get<ApiCharacterStatusTag[]>(
+    `/api/character-vampires/${characterId}/tags`,
+  );
+  return Array.isArray(data) ? data : [];
+}
+
 export async function awakenNewNight(characterId: string): Promise<AwakenNewNightResponse> {
   const { data } = await httpClient.post<AwakenNewNightResponse>(
     `/api/night-cycle/${characterId}/awaken`,

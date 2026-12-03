@@ -148,6 +148,12 @@ export function DistrictDetailModal({
               </>
             )}
           </Badge>
+          {!isRumor && district.worldState && district.worldState.heatLevel > 0 && (
+            <Badge variant="blood">
+              <AlertTriangle className="h-3 w-3" />
+              Alerta Policial (Heat {district.worldState.heatLevel}/5) • +{district.worldState.difficultyPenalty} Dif.
+            </Badge>
+          )}
           <span className="ml-auto font-mono text-[11px] text-parchment-muted">
             Relógio:{' '}
             <strong className="text-gold-bright">
