@@ -33,6 +33,20 @@ export function ChroniclesLobby({
 }: ChroniclesLobbyProps) {
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
 
+  const getAct1Chapter = (title: string): number | null => {
+    const match = title.match(/Ato\s*I\s*[—-]\s*Cap\.\s*(\d+)/i);
+    return match ? Number(match[1]) : null;
+  };
+
+  const orderedAdventures = [...adventures].sort((a, b) => {
+    const capA = getAct1Chapter(a.title);
+    const capB = getAct1Chapter(b.title);
+    if (capA !== null && capB !== null) return capA - capB;
+    if (capA !== null) return -1;
+    if (capB !== null) return 1;
+    return 0;
+  });
+
   const completedCount = adventures.filter((a) => a.completionCount > 0 || a.isCompleted).length;
 
   return (
@@ -93,7 +107,8 @@ export function ChroniclesLobby({
         </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {adventures.map((adv, index) => {
+          {orderedAdventures.map((adv, index) => {
+            const act1Chapter = getAct1Chapter(adv.title);
             const coverSrc = getAdventureCoverFallback(index, adv.title);
             const isLimitReached = Boolean(
               adv.maxCompletions && adv.completionCount >= adv.maxCompletions,
@@ -126,6 +141,14 @@ export function ChroniclesLobby({
                   {/* Badges superiores */}
                   <div className="absolute top-3.5 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {act1Chapter !== null && (
+                        <Badge
+                          variant="gold"
+                          className="gap-1 bg-obsidian/95 text-gold-bright border-gold-antique/60 font-bold backdrop-blur-sm"
+                        >
+                          Ato I • Capítulo {act1Chapter}
+                        </Badge>
+                      )}
                       {adv.hasActiveProgress ? (
                         <Badge variant="gold" className="gap-1 bg-obsidian/85 backdrop-blur-sm">
                           <Clock className="h-3 w-3" />
