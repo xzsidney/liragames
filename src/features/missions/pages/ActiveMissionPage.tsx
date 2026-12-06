@@ -61,6 +61,7 @@ export default function ActiveMissionPage() {
   const [confirmAbortOpen, setConfirmAbortOpen] = useState(false);
   const [inspectedStepOrder, setInspectedStepOrder] = useState<number | null>(null);
   const [combatSession, setCombatSession] = useState<CombatStartResponse | null>(null);
+  const [autoTriggeredMissionId, setAutoTriggeredMissionId] = useState<string | null>(null);
 
   const characterQuery = useCharacterDetailQuery(characterId);
   const nightQuery = useNightStatusQuery(characterId);
@@ -87,6 +88,38 @@ export default function ActiveMissionPage() {
   useEffect(() => {
     setInspectedStepOrder(null);
   }, [activeMission?.id, activeMission?.currentStage]);
+
+  // Dispara a Arena automaticamente assim que cair no turno com combate pendente
+  useEffect(() => {
+    if (
+      activeMission?.pendingCombat &&
+      !combatSession &&
+      !startCombatMutation.isPending &&
+      autoTriggeredMissionId !== activeMission.id
+    ) {
+      setAutoTriggeredMissionId(activeMission.id);
+      void startCombatMutation
+        .mutateAsync({
+          characterId,
+          contextType: 'AFK_MISSION',
+          contextRefId: activeMission.id,
+          enemiesOverride:
+            (activeMission.combatEnemies as unknown as CombatEnemySeed[]) ?? null,
+        })
+        .then((session) => setCombatSession(session))
+        .catch((err) =>
+          setErrorMessage(extractApiError(err, 'Não foi possível iniciar o combate tático.')),
+        );
+    }
+  }, [
+    activeMission?.id,
+    activeMission?.pendingCombat,
+    activeMission?.combatEnemies,
+    autoTriggeredMissionId,
+    characterId,
+    combatSession,
+    startCombatMutation,
+  ]);
 
   const steps = activeMission?.currentReport?.steps ?? [];
 
