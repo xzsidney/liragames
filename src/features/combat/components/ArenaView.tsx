@@ -266,24 +266,24 @@ function OverheadUnitHud({
   return (
     <div
       className={`pointer-events-none flex flex-col items-center ${
-        largeText ? 'w-[148px] sm:w-[170px]' : 'w-[126px] sm:w-[146px]'
+        largeText ? 'w-[120px]' : 'w-[96px] sm:w-[110px]'
       }`}
     >
       {isTarget && unit.alive && (
-        <div className="mb-1 flex flex-col items-center animate-arena-target">
+        <div className="mb-0.5 flex flex-col items-center animate-arena-target">
           <span
-            className={`rounded-full px-2 py-0.5 font-mono font-extrabold uppercase tracking-wider shadow-lg ${
-              largeText ? 'text-[11px]' : 'text-[9px]'
+            className={`rounded-full px-1.5 py-[1px] font-mono font-extrabold uppercase tracking-wider shadow ${
+              largeText ? 'text-[9px]' : 'text-[8px]'
             } ${
               highContrast
                 ? 'border border-white bg-yellow-400 text-black'
-                : 'border border-red-300/70 bg-red-600 text-white'
+                : 'border border-red-300/70 bg-red-600/95 text-white'
             }`}
           >
             ALVO
           </span>
           <ChevronDown
-            className={`-mt-0.5 h-5 w-5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] ${
+            className={`-mt-0.5 h-3.5 w-3.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] ${
               highContrast ? 'text-yellow-300' : 'text-red-400'
             }`}
             strokeWidth={3}
@@ -292,7 +292,7 @@ function OverheadUnitHud({
       )}
 
       {unit.statuses.length > 0 && (
-        <div className="mb-1 flex flex-wrap items-center justify-center gap-1">
+        <div className="mb-0.5 flex flex-wrap items-center justify-center gap-0.5">
           {unit.statuses.map((st) => (
             <StatusMiniIcon key={st.id} id={st.id} turns={st.turns} />
           ))}
@@ -300,8 +300,8 @@ function OverheadUnitHud({
       )}
 
       <div
-        className={`mb-0.5 flex w-full items-center justify-between gap-1 px-1 leading-none ${
-          largeText ? 'text-xs' : 'text-[10px]'
+        className={`mb-0.5 flex w-full items-center justify-between gap-1 px-0.5 leading-none ${
+          largeText ? 'text-[11px]' : 'text-[10px]'
         }`}
       >
         <span
@@ -328,8 +328,8 @@ function OverheadUnitHud({
 
       {/* Barra de Vida V5: Saudável | Superficial | Agravado */}
       <div
-        className={`relative flex h-[11px] w-full overflow-hidden rounded-sm border p-[1px] shadow-[0_2px_8px_rgba(0,0,0,0.85)] ${
-          highContrast ? 'border-white bg-black' : 'border-black/90 bg-black/90'
+        className={`relative flex h-1.5 w-full overflow-hidden rounded-sm border shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+          highContrast ? 'border-white bg-black' : 'border-white/20 bg-black/90'
         }`}
       >
         <div
@@ -364,7 +364,7 @@ function OverheadUnitHud({
 
       {/* Barra ATB */}
       <div
-        className={`mt-0.5 h-[4px] w-full overflow-hidden rounded-full ${
+        className={`mt-[2px] h-[3px] w-full overflow-hidden rounded-full ${
           highContrast ? 'border border-white/70 bg-black' : 'bg-black/85'
         }`}
       >
@@ -896,128 +896,44 @@ export function ArenaView({
 
   return (
     <div
-      className={`relative aspect-video max-h-[78dvh] w-full overflow-hidden rounded-xl border shadow-2xl select-none ${
+      className={`mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-xl border shadow-2xl select-none ${
         highContrast
           ? 'border-2 border-white bg-black text-white'
           : 'border-gold-antique/40 bg-[#0B0A0D] text-[#F5F2EB]'
       }`}
     >
-      {/* 2.5D Battlefield Stage (2 Camadas: Chão + Fundo Transparente) */}
-      {isLayeredBackdrop && (
-        <img
-          src={resolvedFloor}
-          alt="Chão da Arena Tática V5"
-          style={{ transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.floorTranslateY})` }}
-          className={`absolute inset-0 h-full w-full object-cover object-bottom transition-all duration-300 ${
-            highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-95'
-          }`}
-        />
-      )}
-      <img
-        src={resolvedBackdrop}
-        alt="Cenário da Arena Tática V5"
-        onError={() => {
-          if (!backdropFallback) setBackdropFallback(true);
-        }}
-        style={
-          isLayeredBackdrop
-            ? { transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.backdropTranslateY})` }
-            : undefined
-        }
-        className={`absolute inset-0 h-full w-full object-cover ${
-          isLayeredBackdrop ? 'object-bottom' : 'object-center'
-        } transition-all duration-300 ${
-          highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-95'
-        }`}
-      />
-
-      {/* Atmospheric Depth Vignette & Bottom Dock Scrim */}
+      {/* FAIXA 1: BARRA SUPERIOR FINA (FORA DA IMAGEM) */}
       <div
-        className={`pointer-events-none absolute inset-0 ${
+        className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4 ${
           highContrast
-            ? 'bg-gradient-to-t from-black via-black/30 to-black/75'
-            : 'bg-gradient-to-t from-[#08070B]/95 via-black/15 to-black/60'
+            ? 'border-white bg-black text-white'
+            : 'border-white/10 bg-[#121016] text-[#F5F2EB]'
         }`}
-      />
-
-      {/* TOP FLOATING HUD */}
-      <div className="absolute inset-x-0 top-0 z-30 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4 pointer-events-none">
-        {/* Top-Left: Location + Turn Pill & Compact Roll Showcase */}
-        <div className="flex flex-col items-start gap-2 pointer-events-auto">
-          <div
-            className={`inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 backdrop-blur-md shadow-lg ${
-              highContrast
-                ? 'border-white bg-black text-white'
-                : 'border-gold-antique/40 bg-black/70 text-[#F5F2EB]'
-            }`}
-          >
-            <Swords className={`h-3.5 w-3.5 shrink-0 ${highContrast ? 'text-yellow-300' : 'text-gold-bright'}`} />
-            <span className={`font-serif font-semibold tracking-wide ${largeText ? 'text-xs sm:text-sm' : 'text-[11px] sm:text-xs'}`}>
-              {getArenaLocationLabel(session.contextType)}
-            </span>
-            <span className="h-3 w-px bg-white/20" />
-            <span
-              className={`font-mono font-bold uppercase tracking-wider ${
-                largeText ? 'text-xs sm:text-sm' : 'text-[11px]'
-              } ${highContrast ? 'text-yellow-300' : 'text-gold-bright'}`}
-            >
-              TURNO {turnCounter}
-            </span>
-          </div>
-
-          {lastRoll && (
-            <div
-              className={`max-w-[270px] rounded-xl border px-3 py-2 backdrop-blur-md shadow-lg ${
-                highContrast ? 'border-white bg-black/95' : 'border-white/15 bg-black/70'
-              }`}
-            >
-              <div
-                className={`flex items-center justify-between gap-2 font-semibold ${
-                  largeText ? 'text-xs' : 'text-[11px]'
-                } ${highContrast ? 'text-yellow-300' : 'text-gold-bright'}`}
-              >
-                <span className="truncate">
-                  {lastRoll.actorName.split(' ')[0]} · {lastRoll.skillName}
-                </span>
-                <span className="font-mono shrink-0">
-                  {lastRoll.attackRoll.totalSuccesses} suc.
-                  {lastRoll.targetDifficulty ? ` / Dif.${lastRoll.targetDifficulty}` : ''}
-                </span>
-              </div>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {lastRoll.attackRoll.dice.map((d, i) => (
-                  <span
-                    key={i}
-                    className={`inline-flex h-5 w-5 items-center justify-center rounded font-mono text-[10px] font-bold ${
-                      d.isHunger
-                        ? d.isSuccess
-                          ? 'bg-red-700 text-white border border-red-400'
-                          : 'bg-red-950 text-red-200 border border-red-700'
-                        : d.isSuccess
-                          ? 'bg-emerald-700 text-white border border-emerald-400'
-                          : 'bg-zinc-800 text-zinc-300 border border-zinc-600'
-                    }`}
-                  >
-                    {d.value}
-                  </span>
-                ))}
-              </div>
-              {lastRoll.rouseResult && (
-                <p className={`mt-1 text-rose-300 ${largeText ? 'text-[11px]' : 'text-[10px]'}`}>
-                  Rouse (d10={lastRoll.rouseResult.die}):{' '}
-                  {lastRoll.rouseResult.passed ? 'Sangue estável' : '+1 Fome!'}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Top-Right: Compact Game Controls */}
+      >
+        {/* Esquerda: Pílula de Local + Turno */}
         <div
-          className={`pointer-events-auto flex flex-wrap items-center justify-end gap-1 rounded-xl border p-1 backdrop-blur-md shadow-lg ${
-            highContrast ? 'border-white bg-black/95' : 'border-white/15 bg-black/70'
+          className={`inline-flex items-center gap-2.5 rounded-full border px-3 py-1 ${
+            highContrast
+              ? 'border-white bg-black text-white'
+              : 'border-gold-antique/35 bg-black/50 text-[#F5F2EB]'
           }`}
         >
+          <Swords className={`h-3.5 w-3.5 shrink-0 ${highContrast ? 'text-yellow-300' : 'text-gold-bright'}`} />
+          <span className={`font-serif font-semibold tracking-wide ${largeText ? 'text-xs sm:text-sm' : 'text-[11px] sm:text-xs'}`}>
+            {getArenaLocationLabel(session.contextType)}
+          </span>
+          <span className="h-3 w-px bg-white/20" />
+          <span
+            className={`font-mono font-bold uppercase tracking-wider ${
+              largeText ? 'text-xs sm:text-sm' : 'text-[11px]'
+            } ${highContrast ? 'text-yellow-300' : 'text-gold-bright'}`}
+          >
+            TURNO {turnCounter}
+          </span>
+        </div>
+
+        {/* Direita: Controles de Combate */}
+        <div className="flex flex-wrap items-center justify-end gap-1">
           <button
             type="button"
             onClick={() => setSpeedMultiplier((s) => (s === 1 ? 2 : 1))}
@@ -1141,74 +1057,167 @@ export function ArenaView({
         </div>
       </div>
 
-      {/* 2.5D PLAYER SPRITE (Front-Left, Larger Scale) */}
-      <div
-        style={{
-          left: `${PLAYER_SLOT.leftPct}%`,
-          bottom: `${PLAYER_SLOT.bottomPct}%`,
-          zIndex: lungingAction?.actorId === playerUnit.id ? 29 : PLAYER_SLOT.zIndex,
-          transform: `translate(-50%, 0) scale(${PLAYER_SLOT.scale}) ${
-            lungingAction?.actorId === playerUnit.id
-              ? `translate(${lungingAction.dx}px, ${lungingAction.dy}px)`
-              : ''
-          }`,
-        }}
-        className="absolute flex flex-col items-center transition-transform duration-200 ease-out"
-      >
-        <OverheadUnitHud
-          unit={playerUnit}
-          isActing={activeUnitId === playerUnit.id}
-          isTarget={false}
-          highContrast={highContrast}
-          largeText={largeText}
+      {/* FAIXA 2: PALCO 16:9 LIMPO */}
+      <div className="relative aspect-video w-full overflow-hidden bg-[#0B0A0D]">
+        {/* 2.5D Battlefield Stage (2 Camadas: Chão + Fundo Transparente) */}
+        {isLayeredBackdrop && (
+          <img
+            src={resolvedFloor}
+            alt="Chão da Arena Tática V5"
+            style={{ transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.floorTranslateY})` }}
+            className={`absolute inset-0 h-full w-full object-cover object-bottom transition-all duration-300 ${
+              highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-95'
+            }`}
+          />
+        )}
+        <img
+          src={resolvedBackdrop}
+          alt="Cenário da Arena Tática V5"
+          onError={() => {
+            if (!backdropFallback) setBackdropFallback(true);
+          }}
+          style={
+            isLayeredBackdrop
+              ? { transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.backdropTranslateY})` }
+              : undefined
+          }
+          className={`absolute inset-0 h-full w-full object-cover ${
+            isLayeredBackdrop ? 'object-bottom' : 'object-center'
+          } transition-all duration-300 ${
+            highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-95'
+          }`}
         />
 
+        {/* Subtle Atmospheric Vignette */}
         <div
-          className={`relative mt-1 flex items-center justify-center ${
-            hitUnitIds.includes(playerUnit.id) ? 'animate-arena-hit' : ''
+          className={`pointer-events-none absolute inset-0 ${
+            highContrast
+              ? 'bg-gradient-to-t from-black/70 via-transparent to-black/50'
+              : 'bg-gradient-to-t from-[#08070B]/45 via-transparent to-black/35'
           }`}
-        >
-          {/* Active Turn Ground Ring */}
-          {activeUnitId === playerUnit.id && playerUnit.alive && (
+        />
+
+        {/* Compact Last Roll Showcase (Top-Left) */}
+        {lastRoll && (
+          <div
+            className={`absolute left-3 top-3 z-30 max-w-[260px] rounded-xl border px-3 py-2 backdrop-blur-md shadow-lg ${
+              highContrast ? 'border-white bg-black/95' : 'border-white/15 bg-black/70'
+            }`}
+          >
             <div
-              className={`pointer-events-none absolute -bottom-2.5 h-8 w-36 rounded-[50%] border-2 animate-arena-ring ${
-                highContrast
-                  ? 'border-yellow-300 bg-yellow-300/20 shadow-[0_0_24px_rgba(253,224,71,0.9)]'
-                  : 'border-amber-300/90 bg-amber-400/15 shadow-[0_0_24px_rgba(251,191,36,0.75)]'
-              }`}
-            />
-          )}
+              className={`flex items-center justify-between gap-2 font-semibold ${
+                largeText ? 'text-xs' : 'text-[11px]'
+              } ${highContrast ? 'text-yellow-300' : 'text-gold-bright'}`}
+            >
+              <span className="truncate">
+                {lastRoll.actorName.split(' ')[0]} · {lastRoll.skillName}
+              </span>
+              <span className="font-mono shrink-0">
+                {lastRoll.attackRoll.totalSuccesses} suc.
+                {lastRoll.targetDifficulty ? ` / Dif.${lastRoll.targetDifficulty}` : ''}
+              </span>
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {lastRoll.attackRoll.dice.map((d, i) => (
+                <span
+                  key={i}
+                  className={`inline-flex h-5 w-5 items-center justify-center rounded font-mono text-[10px] font-bold ${
+                    d.isHunger
+                      ? d.isSuccess
+                        ? 'bg-red-700 text-white border border-red-400'
+                        : 'bg-red-950 text-red-200 border border-red-700'
+                      : d.isSuccess
+                        ? 'bg-emerald-700 text-white border border-emerald-400'
+                        : 'bg-zinc-800 text-zinc-300 border border-zinc-600'
+                  }`}
+                >
+                  {d.value}
+                </span>
+              ))}
+            </div>
+            {lastRoll.rouseResult && (
+              <p className={`mt-1 text-rose-300 ${largeText ? 'text-[11px]' : 'text-[10px]'}`}>
+                Rouse (d10={lastRoll.rouseResult.die}):{' '}
+                {lastRoll.rouseResult.passed ? 'Sangue estável' : '+1 Fome!'}
+              </p>
+            )}
+          </div>
+        )}
 
-          {/* Ground Contact Shadow */}
-          <div className="pointer-events-none absolute -bottom-1.5 h-5 w-28 sm:w-32 rounded-[50%] bg-black/80 blur-[3px]" />
-
-          <Sprite25D
-            src={playerUnit.spriteUrl}
-            fallbackSrc={getClanSpriteUrl(playerUnit.clan)}
-            alt={playerUnit.name}
-            className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
-              hitUnitIds.includes(playerUnit.id)
-                ? 'brightness-150 drop-shadow-[0_0_22px_rgba(239,68,68,0.95)]'
-                : activeUnitId === playerUnit.id
-                  ? 'drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]'
-                  : 'drop-shadow-[0_10px_14px_rgba(0,0,0,0.85)]'
-            } ${!playerUnit.alive ? 'opacity-35 grayscale' : ''}`}
+        {/* 2.5D PLAYER SPRITE (Front-Left, HUD Unscaled) */}
+        <div
+          style={{
+            left: `${PLAYER_SLOT.leftPct}%`,
+            bottom: `${PLAYER_SLOT.bottomPct}%`,
+            zIndex: lungingAction?.actorId === playerUnit.id ? 29 : PLAYER_SLOT.zIndex,
+            transform: `translate(-50%, 0) ${
+              lungingAction?.actorId === playerUnit.id
+                ? `translate(${lungingAction.dx}px, ${lungingAction.dy}px)`
+                : ''
+            }`,
+          }}
+          className="absolute flex flex-col items-center transition-transform duration-200 ease-out"
+        >
+          <OverheadUnitHud
+            unit={playerUnit}
+            isActing={activeUnitId === playerUnit.id}
+            isTarget={false}
+            highContrast={highContrast}
+            largeText={largeText}
           />
 
-          {/* Impact Flash Ring */}
-          {hitUnitIds.includes(playerUnit.id) && (
-            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-              <div className="h-24 w-24 rounded-full bg-red-500/35 blur-md animate-ping" />
-            </div>
-          )}
+          <div
+            style={{
+              marginTop: `${Math.round((PLAYER_SLOT.scale - 1) * 165)}px`,
+              transform: `scale(${PLAYER_SLOT.scale})`,
+              transformOrigin: 'bottom center',
+            }}
+            className={`relative flex items-center justify-center ${
+              hitUnitIds.includes(playerUnit.id) ? 'animate-arena-hit' : ''
+            }`}
+          >
+            {/* Active Turn Ground Ring */}
+            {activeUnitId === playerUnit.id && playerUnit.alive && (
+              <div
+                className={`pointer-events-none absolute -bottom-2.5 h-8 w-36 rounded-[50%] border-2 animate-arena-ring ${
+                  highContrast
+                    ? 'border-yellow-300 bg-yellow-300/20 shadow-[0_0_24px_rgba(253,224,71,0.9)]'
+                    : 'border-amber-300/90 bg-amber-400/15 shadow-[0_0_24px_rgba(251,191,36,0.75)]'
+                }`}
+              />
+            )}
 
-          {/* Floating Combat Texts */}
+            {/* Ground Contact Shadow */}
+            <div className="pointer-events-none absolute -bottom-1.5 h-5 w-28 sm:w-32 rounded-[50%] bg-black/80 blur-[3px]" />
+
+            <Sprite25D
+              src={playerUnit.spriteUrl}
+              fallbackSrc={getClanSpriteUrl(playerUnit.clan)}
+              alt={playerUnit.name}
+              className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
+                hitUnitIds.includes(playerUnit.id)
+                  ? 'brightness-150 drop-shadow-[0_0_22px_rgba(239,68,68,0.95)]'
+                  : activeUnitId === playerUnit.id
+                    ? 'drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]'
+                    : 'drop-shadow-[0_10px_14px_rgba(0,0,0,0.85)]'
+              } ${!playerUnit.alive ? 'opacity-35 grayscale' : ''}`}
+            />
+
+            {/* Impact Flash Ring */}
+            {hitUnitIds.includes(playerUnit.id) && (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                <div className="h-24 w-24 rounded-full bg-red-500/35 blur-md animate-ping" />
+              </div>
+            )}
+          </div>
+
+          {/* Floating Combat Texts (Unscaled) */}
           {floatingTexts
             .filter((f) => f.unitId === playerUnit.id)
             .map((f, idx) => (
               <span
                 key={f.id}
-                style={{ top: `${-12 - idx * 18}px` }}
+                style={{ top: `${Math.round((PLAYER_SLOT.scale - 1) * 100) - idx * 18}px` }}
                 className={`pointer-events-none absolute left-1/2 z-30 whitespace-nowrap rounded-md px-2.5 py-0.5 font-mono font-extrabold tracking-wide shadow-[0_4px_12px_rgba(0,0,0,0.95)] animate-arena-float ${
                   largeText ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'
                 } ${
@@ -1227,84 +1236,91 @@ export function ArenaView({
               </span>
             ))}
         </div>
-      </div>
 
-      {/* 2.5D ENEMY SPRITES (Back-Right, Depth Scale) */}
-      {enemyUnits.map((enemy, idx) => {
-        const slot = getEnemySlot(idx, enemyUnits.length);
-        const isTarget = selectedTargetId === enemy.id;
-        const isObfuscated = enemy.statuses.some((s) => s.id === 'OBFUSCATED');
-        const isLunging = lungingAction?.actorId === enemy.id;
-        const isHit = hitUnitIds.includes(enemy.id);
+        {/* 2.5D ENEMY SPRITES (Back-Right, Depth Scale on Sprite Only) */}
+        {enemyUnits.map((enemy, idx) => {
+          const slot = getEnemySlot(idx, enemyUnits.length);
+          const isTarget = selectedTargetId === enemy.id;
+          const isObfuscated = enemy.statuses.some((s) => s.id === 'OBFUSCATED');
+          const isLunging = lungingAction?.actorId === enemy.id;
+          const isHit = hitUnitIds.includes(enemy.id);
 
-        return (
-          <button
-            key={enemy.id}
-            type="button"
-            disabled={!enemy.alive || isObfuscated}
-            onClick={() => setSelectedTargetId(enemy.id)}
-            style={{
-              left: `${slot.leftPct}%`,
-              bottom: `${slot.bottomPct}%`,
-              zIndex: isLunging ? 29 : slot.zIndex,
-              transform: `translate(-50%, 0) scale(${slot.scale}) ${
-                isLunging ? `translate(${lungingAction.dx}px, ${lungingAction.dy}px)` : ''
-              }`,
-            }}
-            className={`group absolute flex flex-col items-center transition-transform duration-200 ease-out focus:outline-none ${
-              !enemy.alive ? 'opacity-35 grayscale' : 'cursor-pointer'
-            }`}
-          >
-            <OverheadUnitHud
-              unit={enemy}
-              isActing={activeUnitId === enemy.id}
-              isTarget={isTarget}
-              highContrast={highContrast}
-              largeText={largeText}
-            />
-
-            <div className={`relative mt-1 flex items-center justify-center ${isHit ? 'animate-arena-hit' : ''}`}>
-              {/* Active Turn Ground Ring */}
-              {activeUnitId === enemy.id && enemy.alive && (
-                <div
-                  className={`pointer-events-none absolute -bottom-2.5 h-7 w-32 rounded-[50%] border-2 animate-arena-ring ${
-                    highContrast
-                      ? 'border-yellow-300 bg-yellow-300/20 shadow-[0_0_22px_rgba(253,224,71,0.9)]'
-                      : 'border-rose-400/90 bg-rose-500/20 shadow-[0_0_22px_rgba(244,63,94,0.8)]'
-                  }`}
-                />
-              )}
-
-              {/* Ground Contact Shadow */}
-              <div className="pointer-events-none absolute -bottom-1.5 h-4 w-24 sm:w-28 rounded-[50%] bg-black/80 blur-[3px]" />
-
-              <Sprite25D
-                src={enemy.spriteUrl}
-                fallbackSrc={getClanSpriteUrl(enemy.clan)}
-                alt={enemy.name}
-                className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
-                  isHit
-                    ? 'brightness-150 drop-shadow-[0_0_24px_rgba(255,255,255,0.9)]'
-                    : isTarget
-                      ? 'drop-shadow-[0_0_16px_rgba(248,113,113,0.75)]'
-                      : 'drop-shadow-[0_8px_12px_rgba(0,0,0,0.85)]'
-                } ${isObfuscated ? 'opacity-65 drop-shadow-[0_0_12px_rgba(129,140,248,0.65)]' : ''}`}
+          return (
+            <button
+              key={enemy.id}
+              type="button"
+              disabled={!enemy.alive || isObfuscated}
+              onClick={() => setSelectedTargetId(enemy.id)}
+              style={{
+                left: `${slot.leftPct}%`,
+                bottom: `${slot.bottomPct}%`,
+                zIndex: isLunging ? 29 : slot.zIndex,
+                transform: `translate(-50%, 0) ${
+                  isLunging ? `translate(${lungingAction.dx}px, ${lungingAction.dy}px)` : ''
+                }`,
+              }}
+              className={`group absolute flex flex-col items-center transition-transform duration-200 ease-out focus:outline-none ${
+                !enemy.alive ? 'opacity-35 grayscale' : 'cursor-pointer'
+              }`}
+            >
+              <OverheadUnitHud
+                unit={enemy}
+                isActing={activeUnitId === enemy.id}
+                isTarget={isTarget}
+                highContrast={highContrast}
+                largeText={largeText}
               />
 
-              {/* Impact Burst */}
-              {isHit && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                  <div className="h-20 w-20 rounded-full bg-amber-400/45 blur-md animate-ping" />
-                </div>
-              )}
+              <div
+                style={{
+                  marginTop: `${Math.round((slot.scale - 1) * 165)}px`,
+                  transform: `scale(${slot.scale})`,
+                  transformOrigin: 'bottom center',
+                }}
+                className={`relative flex items-center justify-center ${isHit ? 'animate-arena-hit' : ''}`}
+              >
+                {/* Active Turn Ground Ring */}
+                {activeUnitId === enemy.id && enemy.alive && (
+                  <div
+                    className={`pointer-events-none absolute -bottom-2.5 h-7 w-32 rounded-[50%] border-2 animate-arena-ring ${
+                      highContrast
+                        ? 'border-yellow-300 bg-yellow-300/20 shadow-[0_0_22px_rgba(253,224,71,0.9)]'
+                        : 'border-rose-400/90 bg-rose-500/20 shadow-[0_0_22px_rgba(244,63,94,0.8)]'
+                    }`}
+                  />
+                )}
 
-              {/* Floating Combat Texts */}
+                {/* Ground Contact Shadow */}
+                <div className="pointer-events-none absolute -bottom-1.5 h-4 w-24 sm:w-28 rounded-[50%] bg-black/80 blur-[3px]" />
+
+                <Sprite25D
+                  src={enemy.spriteUrl}
+                  fallbackSrc={getClanSpriteUrl(enemy.clan)}
+                  alt={enemy.name}
+                  className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
+                    isHit
+                      ? 'brightness-150 drop-shadow-[0_0_24px_rgba(255,255,255,0.9)]'
+                      : isTarget
+                        ? 'drop-shadow-[0_0_16px_rgba(248,113,113,0.75)]'
+                        : 'drop-shadow-[0_8px_12px_rgba(0,0,0,0.85)]'
+                  } ${isObfuscated ? 'opacity-65 drop-shadow-[0_0_12px_rgba(129,140,248,0.65)]' : ''}`}
+                />
+
+                {/* Impact Burst */}
+                {isHit && (
+                  <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                    <div className="h-20 w-20 rounded-full bg-amber-400/45 blur-md animate-ping" />
+                  </div>
+                )}
+              </div>
+
+              {/* Floating Combat Texts (Unscaled) */}
               {floatingTexts
                 .filter((f) => f.unitId === enemy.id)
                 .map((f, fIdx) => (
                   <span
                     key={f.id}
-                    style={{ top: `${-14 - fIdx * 18}px` }}
+                    style={{ top: `${Math.round((slot.scale - 1) * 100) - fIdx * 18}px` }}
                     className={`pointer-events-none absolute left-1/2 z-30 whitespace-nowrap rounded-md px-2.5 py-0.5 font-mono font-extrabold tracking-wide shadow-[0_4px_12px_rgba(0,0,0,0.95)] animate-arena-float ${
                       largeText ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'
                     } ${
@@ -1324,47 +1340,99 @@ export function ArenaView({
                     {f.text}
                   </span>
                 ))}
-            </div>
-          </button>
-        );
-      })}
-
-      {/* Log Drawer (Floating Top-Right Below Controls) */}
-      {drawerOpen && (
-        <div
-          className={`absolute right-3 top-16 z-40 max-h-[270px] w-[300px] overflow-y-auto rounded-xl border p-3 shadow-2xl backdrop-blur-md ${
-            highContrast
-              ? 'border-white bg-black text-white'
-              : 'border-white/20 bg-black/90 text-[#F5F2EB]'
-          } ${largeText ? 'text-sm' : 'text-xs'}`}
-        >
-          <div className="mb-2 flex items-center justify-between font-serif font-bold text-gold-bright">
-            <span>Registro Tático V5</span>
-            <button type="button" onClick={() => setDrawerOpen(false)} className="cursor-pointer">
-              <X className="h-4 w-4" />
             </button>
-          </div>
-          <div className="space-y-1.5">
-            {combatLogs.map((entry) => (
-              <div key={entry.id} className="border-b border-white/10 pb-1">
-                <span className="font-semibold text-amber-200">{entry.actorName}: </span>
-                <span className={highContrast ? 'text-white' : 'text-zinc-300'}>{entry.summary}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+          );
+        })}
 
-      {/* BOTTOM GAME DOCK (Floating Over Stage) */}
-      <div className="absolute inset-x-0 bottom-0 z-30 flex flex-col gap-2.5 p-3 sm:flex-row sm:items-end sm:justify-between sm:p-4 pointer-events-none">
-        {/* Bottom-Left: Player Portrait, Hunger Drops, Willpower & Tactical Controls */}
+        {/* Log Drawer (Floating Top-Right inside Stage when Open) */}
+        {drawerOpen && (
+          <div
+            className={`absolute right-3 top-3 z-40 max-h-[270px] w-[300px] overflow-y-auto rounded-xl border p-3 shadow-2xl backdrop-blur-md ${
+              highContrast
+                ? 'border-white bg-black text-white'
+                : 'border-white/20 bg-black/90 text-[#F5F2EB]'
+            } ${largeText ? 'text-sm' : 'text-xs'}`}
+          >
+            <div className="mb-2 flex items-center justify-between font-serif font-bold text-gold-bright">
+              <span>Registro Tático V5</span>
+              <button type="button" onClick={() => setDrawerOpen(false)} className="cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {combatLogs.map((entry) => (
+                <div key={entry.id} className="border-b border-white/10 pb-1">
+                  <span className="font-semibold text-amber-200">{entry.actorName}: </span>
+                  <span className={highContrast ? 'text-white' : 'text-zinc-300'}>{entry.summary}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Victory / Defeat Overlay */}
+        {battleOutcome && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-xl border border-gold-antique/50 bg-[#141117] p-6 text-center shadow-2xl space-y-4">
+              {battleOutcome === 'VICTORY' ? (
+                <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
+              ) : (
+                <Skull className="mx-auto h-12 w-12 text-red-400" />
+              )}
+
+              <h3 className="font-decorative text-2xl font-bold text-gold-bright">
+                {battleOutcome === 'VICTORY' ? 'Vitória na Arena!' : 'Derrotado em Combate'}
+              </h3>
+
+              <p className="font-lore text-sm text-parchment-warm">
+                {battleOutcome === 'VICTORY'
+                  ? 'Você superou os rivais. Sua Vitalidade, Força de Vontade e Fome reais serão atualizadas no servidor.'
+                  : 'Seus ferimentos foram graves e você recuou para as sombras. O estado da sua ficha será salvo.'}
+              </p>
+
+              <div className="rounded-lg border border-white/10 bg-black/50 p-3 text-xs font-mono space-y-1">
+                <div>Vitalidade: {playerUnit.superficialDamage} Sup · {playerUnit.aggravatedDamage} Agrav / {playerUnit.maxHealth}</div>
+                <div>Força de Vontade gasta: {playerUnit.willpowerDamage}/{playerUnit.maxWillpower}</div>
+                <div>Fome atual: {playerUnit.hunger}/5</div>
+              </div>
+
+              <Button
+                variant="gold"
+                size="lg"
+                className="w-full"
+                disabled={isSavingResult}
+                onClick={handleConfirmFinish}
+              >
+                {isSavingResult ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Salvando no Servidor...</span>
+                  </>
+                ) : (
+                  <span>Confirmar & Concluir Combate</span>
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* FAIXA 3: DOCK TÁTICO INFERIOR (ABAIXO DO PALCO 16:9) */}
+      <div
+        className={`flex flex-col gap-3 border-t px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3 ${
+          highContrast
+            ? 'border-t-2 border-white bg-black text-white'
+            : 'border-white/10 bg-[#110F15] text-[#F5F2EB]'
+        }`}
+      >
+        {/* Esquerda: Card do Jogador (Retrato, Clã, Gotas de Fome, FdV, Reroll FdV, Remendar) */}
         <div
-          className={`pointer-events-auto flex items-center gap-3 rounded-2xl border p-2.5 sm:p-3 backdrop-blur-md shadow-2xl ${
+          className={`flex items-center gap-3 rounded-xl border p-2 sm:p-2.5 ${
             highContrast
-              ? 'border-2 border-white bg-black/95'
+              ? 'border-2 border-white bg-black'
               : isPlayerTurn
-                ? 'border-gold-bright/70 bg-black/80 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
-                : 'border-white/15 bg-black/75'
+                ? 'border-gold-bright/70 bg-black/60 shadow-[0_0_20px_rgba(251,191,36,0.18)]'
+                : 'border-white/15 bg-black/45'
           }`}
         >
           {/* Portrait */}
@@ -1408,7 +1476,7 @@ export function ArenaView({
               </span>
             </div>
 
-            {/* Fome em Gotas Vermelhas (● ● ○ ○ ○) + Força de Vontade */}
+            {/* Fome em Gotas Vermelhas + Força de Vontade */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-1" title={`Fome: ${playerUnit.hunger}/5`}>
                 <span className={`font-mono font-semibold text-red-300 ${largeText ? 'text-xs' : 'text-[10px]'}`}>
@@ -1482,8 +1550,8 @@ export function ArenaView({
           </div>
         </div>
 
-        {/* Bottom-Right: Tactile Equipped Skill Cards */}
-        <div className="pointer-events-auto flex items-end justify-end gap-2 sm:gap-2.5">
+        {/* Direita: Cards de Habilidade (Compactos e Alinhados) */}
+        <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
           {playerUnit.skillsDeck.map((skill) => {
             const cd = playerUnit.cooldowns[skill.id] ?? 0;
             const style = getSkillStyle(skill);
@@ -1512,15 +1580,15 @@ export function ArenaView({
                     executeSkill(playerUnit.id, skill, selectedTargetId, willpowerRerollArmed);
                   }
                 }}
-                className={`relative flex h-[92px] w-[82px] sm:h-[106px] sm:w-[98px] flex-col justify-between overflow-hidden rounded-xl border-2 bg-gradient-to-b p-2 text-left transition-all duration-150 ${
+                className={`relative flex h-[84px] w-[78px] sm:h-[92px] sm:w-[90px] flex-col justify-between overflow-hidden rounded-xl border-2 bg-gradient-to-b p-1.5 sm:p-2 text-left transition-all duration-150 ${
                   highContrast
                     ? 'border-white bg-black text-white'
                     : `${style.bg} ${canUse ? `${style.border} ${style.glow}` : 'border-white/15'}`
                 } ${
-                  isSelected && canUse ? 'ring-2 ring-gold-bright -translate-y-1' : ''
+                  isSelected && canUse ? 'ring-2 ring-gold-bright -translate-y-0.5' : ''
                 } ${
                   canUse
-                    ? 'cursor-pointer hover:-translate-y-1.5 active:translate-y-0'
+                    ? 'cursor-pointer hover:-translate-y-1 active:translate-y-0'
                     : 'cursor-not-allowed opacity-75'
                 }`}
               >
@@ -1552,14 +1620,14 @@ export function ArenaView({
 
                 {/* Center Icon */}
                 <div className="flex items-center justify-center py-0.5">
-                  <Icon className={`h-6 w-6 sm:h-7 sm:w-7 drop-shadow ${style.iconColor}`} />
+                  <Icon className={`h-5 w-5 sm:h-6 sm:w-6 drop-shadow ${style.iconColor}`} />
                 </div>
 
                 {/* Bottom Skill Name */}
                 <div className="w-full">
                   <p
                     className={`line-clamp-2 font-serif font-bold leading-tight text-center ${
-                      largeText ? 'text-[11px] sm:text-xs' : 'text-[10px]'
+                      largeText ? 'text-[11px]' : 'text-[10px]'
                     } ${highContrast ? 'text-white' : 'text-[#F5F2EB]'}`}
                   >
                     {skill.name}
@@ -1576,7 +1644,7 @@ export function ArenaView({
                   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 backdrop-blur-[1px]">
                     <span
                       className={`font-mono font-black leading-none text-white drop-shadow-[0_2px_6px_rgba(0,0,0,1)] ${
-                        largeText ? 'text-3xl' : 'text-2xl sm:text-3xl'
+                        largeText ? 'text-2xl sm:text-3xl' : 'text-2xl'
                       }`}
                     >
                       {cd}
@@ -1591,52 +1659,6 @@ export function ArenaView({
           })}
         </div>
       </div>
-
-      {/* Victory / Defeat Overlay */}
-      {battleOutcome && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-gold-antique/50 bg-[#141117] p-6 text-center shadow-2xl space-y-4">
-            {battleOutcome === 'VICTORY' ? (
-              <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
-            ) : (
-              <Skull className="mx-auto h-12 w-12 text-red-400" />
-            )}
-
-            <h3 className="font-decorative text-2xl font-bold text-gold-bright">
-              {battleOutcome === 'VICTORY' ? 'Vitória na Arena!' : 'Derrotado em Combate'}
-            </h3>
-
-            <p className="font-lore text-sm text-parchment-warm">
-              {battleOutcome === 'VICTORY'
-                ? 'Você superou os rivais. Sua Vitalidade, Força de Vontade e Fome reais serão atualizadas no servidor.'
-                : 'Seus ferimentos foram graves e você recuou para as sombras. O estado da sua ficha será salvo.'}
-            </p>
-
-            <div className="rounded-lg border border-white/10 bg-black/50 p-3 text-xs font-mono space-y-1">
-              <div>Vitalidade: {playerUnit.superficialDamage} Sup · {playerUnit.aggravatedDamage} Agrav / {playerUnit.maxHealth}</div>
-              <div>Força de Vontade gasta: {playerUnit.willpowerDamage}/{playerUnit.maxWillpower}</div>
-              <div>Fome atual: {playerUnit.hunger}/5</div>
-            </div>
-
-            <Button
-              variant="gold"
-              size="lg"
-              className="w-full"
-              disabled={isSavingResult}
-              onClick={handleConfirmFinish}
-            >
-              {isSavingResult ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Salvando no Servidor...</span>
-                </>
-              ) : (
-                <span>Confirmar & Concluir Combate</span>
-              )}
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
