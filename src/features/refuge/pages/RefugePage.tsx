@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, HeartPulse, Loader2, ShieldAlert, Stethoscope } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
   useActiveMissionQuery,
@@ -9,6 +9,7 @@ import {
   useCharacterActivitiesQuery,
   useCharacterDetailQuery,
   useConsumeBloodBagMutation,
+  useHealInHavenMutation,
   useHireRetainerMutation,
   useNightStatusQuery,
   useRadarLocationsQuery,
@@ -78,6 +79,7 @@ export default function RefugePage() {
   const returnHavenMutation = useReturnToHavenMutation(characterId);
   const upgradeHavenMutation = useUpgradeHavenMutation(characterId);
   const consumeBloodMutation = useConsumeBloodBagMutation(characterId);
+  const healMutation = useHealInHavenMutation(characterId);
   const hireRetainerMutation = useHireRetainerMutation(characterId);
   const startMissionMutation = useStartIdleMissionMutation(characterId);
   const startReconMutation = useStartReconMutation(characterId);
@@ -308,6 +310,26 @@ export default function RefugePage() {
     void activeMissionQuery.refetch();
   };
 
+  const totalHealthDamage =
+    (character.healthDamageSuperficial ?? 0) + (character.healthDamageAggravated ?? 0);
+  const hasAnyWound = totalHealthDamage > 0;
+  const isCriticallyWounded = totalHealthDamage >= (character.healthMax || 4);
+
+  const handleHeal = (method: 'HAVEN_MEND' | 'CLANDESTINE_MEDIC') => {
+    setBanner(null);
+    healMutation.mutate(method, {
+      onSuccess: (res) => {
+        setBanner({ variant: 'success', message: res.message });
+      },
+      onError: (err) => {
+        setBanner({
+          variant: 'error',
+          message: extractApiError(err, 'Não foi possível curar os ferimentos.'),
+        });
+      },
+    });
+  };
+
   return (
     <GameShell characterId={characterId} activeTab="refuge">
       {/* Palco Full-Viewport */}
@@ -323,6 +345,49 @@ export default function RefugePage() {
           >
             {banner.message}
           </AlertBanner>
+        </div>
+      )}
+
+      {/* Alerta / Ações de Cura no Refúgio */}
+      {hasAnyWound && (
+        <div className="fixed top-20 left-1/2 z-30 w-[min(560px,calc(100vw-24px))] -translate-x-1/2 rounded-2xl border border-red-500/60 bg-obsidian/95 p-4 shadow-[0_14px_36px_rgba(0,0,0,0.9)] backdrop-blur-md space-y-2.5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-sm font-bold text-red-200 flex items-center gap-2">
+                <HeartPulse className="h-4 w-4 text-red-400" />
+                {isCriticallyWounded
+                  ? 'Vitalidade Esgotada! Circulação na Cidade Bloqueada'
+                  : 'Ferimentos Detectados na Ficha'}
+              </h2>
+              <p className="text-xs text-parchment-warm mt-0.5">
+                Dano atual: {character.healthDamageSuperficial ?? 0} Sup ·{' '}
+                {character.healthDamageAggravated ?? 0} Agrav / {character.healthMax}.{' '}
+                {isCriticallyWounded
+                  ? 'Cure-se no Refúgio ou procure o Médico Clandestino antes de sair pela cidade.'
+                  : 'Você pode remendar seus ferimentos antes da próxima operação.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="blood"
+              size="sm"
+              disabled={healMutation.isPending}
+              onClick={() => handleHeal('HAVEN_MEND')}
+            >
+              <HeartPulse className="h-3.5 w-3.5" />
+              Curar com Vitae (Rouse Check)
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={healMutation.isPending}
+              onClick={() => handleHeal('CLANDESTINE_MEDIC')}
+            >
+              <Stethoscope className="h-3.5 w-3.5" />
+              Médico Clandestino (R$ 150)
+            </Button>
+          </div>
         </div>
       )}
 

@@ -201,6 +201,28 @@ export default function OperationsBoardPage() {
           </div>
         </header>
 
+        {/* Banner de Vitalidade Esgotada */}
+        {character &&
+          (character.healthDamageSuperficial ?? 0) + (character.healthDamageAggravated ?? 0) >=
+            (character.healthMax || 4) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-red-500/70 bg-blood-deep/75 px-5 py-4">
+              <div className="space-y-1">
+                <p className="font-serif text-sm font-bold text-red-100">
+                  🚨 Vitalidade Esgotada — Você não pode circular pela cidade
+                </p>
+                <p className="text-xs text-red-200">
+                  Retorne ao Refúgio para se curar com Vitae ou procure o Médico Clandestino antes de iniciar novas operações.
+                </p>
+              </div>
+              <Link
+                to={`/personagem/${characterId}`}
+                className={buttonVariants({ variant: 'gold', size: 'sm' })}
+              >
+                Ir ao Refúgio para Curar
+              </Link>
+            </div>
+          )}
+
         {/* Banner de Missão Ativa */}
         {activeMission && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/50 bg-emerald-950/30 px-5 py-3.5">

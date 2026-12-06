@@ -162,3 +162,14 @@ export async function cancelIdleMission(
   );
   return data;
 }
+
+export async function healCharacterInHaven(
+  characterId: string,
+  method: 'HAVEN_MEND' | 'CLANDESTINE_MEDIC' = 'HAVEN_MEND',
+): Promise<{ success: boolean; message: string; character: unknown }> {
+  const { data } = await httpClient.post(
+    `/api/night-cycle/${characterId}/heal`,
+    { method },
+  );
+  return data;
+}

@@ -11,6 +11,7 @@ import {
   fetchNightStatus,
   fetchRadarLocations,
   hireRetainer,
+  healCharacterInHaven,
   resolveIdleMission,
   returnToHaven,
   startIdleMission,
@@ -226,6 +227,20 @@ export function useCancelIdleMissionMutation(characterId: string) {
       });
       void queryClient.invalidateQueries({ queryKey: characterQueryKeys.nightStatus(characterId) });
       void queryClient.invalidateQueries({ queryKey: characterQueryKeys.detail(characterId) });
+    },
+  });
+}
+
+export function useHealInHavenMutation(characterId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (method: 'HAVEN_MEND' | 'CLANDESTINE_MEDIC' = 'HAVEN_MEND') =>
+      healCharacterInHaven(characterId, method),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: characterQueryKeys.detail(characterId) });
+      void queryClient.invalidateQueries({ queryKey: characterQueryKeys.nightStatus(characterId) });
+      void queryClient.invalidateQueries({ queryKey: MY_VAMPIRES_QUERY_KEY });
     },
   });
 }
