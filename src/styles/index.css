@@ -210,3 +210,80 @@
   outline: 3px solid #ffe066 !important;
   outline-offset: 2px;
 }
+
+/* ==================== ARENA TÁTICA V5 (GAME FEEL) ==================== */
+@keyframes arena-float-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.84);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -28px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -42px) scale(0.94);
+  }
+}
+
+@keyframes arena-hit-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-8px) rotate(-2deg);
+  }
+  45% {
+    transform: translateX(8px) rotate(2deg);
+  }
+  70% {
+    transform: translateX(-5px) rotate(-1deg);
+  }
+  85% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes arena-target-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes arena-ring-pulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.animate-arena-float {
+  animation: arena-float-up 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-arena-hit {
+  animation: arena-hit-shake 0.36s ease-out;
+}
+
+.animate-arena-target {
+  animation: arena-target-bob 1.1s ease-in-out infinite;
+}
+
+.animate-arena-ring {
+  animation: arena-ring-pulse 1.6s ease-in-out infinite;
+}

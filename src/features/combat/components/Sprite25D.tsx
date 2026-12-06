@@ -171,6 +171,7 @@ export function Sprite25D({ src, fallbackSrc, alt, className = '' }: Sprite25DPr
   }, [src]);
 
   const activeSrc = failed && fallbackSrc ? fallbackSrc : cutoutUrl;
+  const isNativeAlphaFormat = /\.(png|webp)(\?|$)/i.test(activeSrc);
 
   return (
     <img
@@ -185,7 +186,7 @@ export function Sprite25D({ src, fallbackSrc, alt, className = '' }: Sprite25DPr
         }
       }}
       style={
-        !isProcessed
+        !isProcessed && !isNativeAlphaFormat
           ? {
               maskImage: 'radial-gradient(ellipse 46% 48% at 50% 48%, black 66%, transparent 100%)',
               WebkitMaskImage:
@@ -193,7 +194,7 @@ export function Sprite25D({ src, fallbackSrc, alt, className = '' }: Sprite25DPr
             }
           : undefined
       }
-      className={`select-none pointer-events-none object-contain mix-blend-normal ${className}`}
+      className={`select-none pointer-events-none object-contain opacity-100 mix-blend-normal ${className}`}
     />
   );
 }
