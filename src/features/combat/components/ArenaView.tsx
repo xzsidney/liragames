@@ -47,6 +47,7 @@ import {
 } from '@/features/combat/engine/v5CombatEngine';
 import {
   ARENA_BACKDROP_URL,
+  ARENA_FLOOR_URL,
   getClanSpriteUrl,
   type CombatContextType,
   type CombatFinishRequest,
@@ -106,24 +107,29 @@ interface StageSlot {
 }
 
 const PLAYER_SLOT: StageSlot = {
-  leftPct: 22,
-  bottomPct: 24,
-  scale: 1.15,
+  leftPct: 28,
+  bottomPct: 26,
+  scale: 1.42,
   zIndex: 24,
 };
 
 const ENEMY_SLOTS_MULTI: StageSlot[] = [
-  { leftPct: 66, bottomPct: 43, scale: 0.84, zIndex: 16 },
-  { leftPct: 81, bottomPct: 37, scale: 0.89, zIndex: 18 },
-  { leftPct: 76, bottomPct: 51, scale: 0.76, zIndex: 14 },
+  { leftPct: 71, bottomPct: 28, scale: 1.32, zIndex: 22 },
+  { leftPct: 86, bottomPct: 32, scale: 1.27, zIndex: 20 },
+  { leftPct: 59, bottomPct: 36, scale: 1.13, zIndex: 15 },
 ];
 
 const ENEMY_SLOT_SINGLE: StageSlot = {
-  leftPct: 74,
-  bottomPct: 42,
-  scale: 0.88,
-  zIndex: 17,
+  leftPct: 72,
+  bottomPct: 28,
+  scale: 1.32,
+  zIndex: 22,
 };
+
+const ARENA_STAGE_LAYER_OFFSETS = {
+  floorTranslateY: '1%',
+  backdropTranslateY: '-25%',
+} as const;
 
 function getEnemySlot(index: number, totalEnemies: number): StageSlot {
   if (totalEnemies <= 1) return ENEMY_SLOT_SINGLE;
@@ -877,9 +883,11 @@ export function ArenaView({
 
   const [backdropFallback, setBackdropFallback] = useState(false);
 
+  const resolvedFloor = resolveMediaUrl(session.floorUrl) || resolveMediaUrl(ARENA_FLOOR_URL);
   const resolvedBackdrop = backdropFallback
-    ? ARENA_BACKDROP_URL
-    : resolveMediaUrl(session.backdropUrl) || ARENA_BACKDROP_URL;
+    ? resolveMediaUrl(ARENA_BACKDROP_URL)
+    : resolveMediaUrl(session.backdropUrl) || resolveMediaUrl(ARENA_BACKDROP_URL);
+  const isLayeredBackdrop = resolvedBackdrop.toLowerCase().endsWith('.png');
 
   const isPlayerTurn = activeUnit?.faction === 'player' && !battleOutcome;
   const playerAvatar =
@@ -888,21 +896,38 @@ export function ArenaView({
 
   return (
     <div
-      className={`relative h-[560px] sm:h-[630px] max-h-[78dvh] w-full overflow-hidden rounded-xl border shadow-2xl select-none ${
+      className={`relative aspect-video max-h-[78dvh] w-full overflow-hidden rounded-xl border shadow-2xl select-none ${
         highContrast
           ? 'border-2 border-white bg-black text-white'
           : 'border-gold-antique/40 bg-[#0B0A0D] text-[#F5F2EB]'
       }`}
     >
-      {/* 2.5D Battlefield Stage (Full Area) */}
+      {/* 2.5D Battlefield Stage (2 Camadas: Chão + Fundo Transparente) */}
+      {isLayeredBackdrop && (
+        <img
+          src={resolvedFloor}
+          alt="Chão da Arena Tática V5"
+          style={{ transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.floorTranslateY})` }}
+          className={`absolute inset-0 h-full w-full object-cover object-bottom transition-all duration-300 ${
+            highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-95'
+          }`}
+        />
+      )}
       <img
         src={resolvedBackdrop}
         alt="Cenário da Arena Tática V5"
         onError={() => {
           if (!backdropFallback) setBackdropFallback(true);
         }}
-        className={`absolute inset-0 h-full w-full object-cover object-center transition-all duration-300 ${
-          highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-90'
+        style={
+          isLayeredBackdrop
+            ? { transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.backdropTranslateY})` }
+            : undefined
+        }
+        className={`absolute inset-0 h-full w-full object-cover ${
+          isLayeredBackdrop ? 'object-bottom' : 'object-center'
+        } transition-all duration-300 ${
+          highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-95'
         }`}
       />
 
@@ -1161,7 +1186,7 @@ export function ArenaView({
             src={playerUnit.spriteUrl}
             fallbackSrc={getClanSpriteUrl(playerUnit.clan)}
             alt={playerUnit.name}
-            className={`relative z-10 h-40 sm:h-48 w-auto transition-all duration-200 ${
+            className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
               hitUnitIds.includes(playerUnit.id)
                 ? 'brightness-150 drop-shadow-[0_0_22px_rgba(239,68,68,0.95)]'
                 : activeUnitId === playerUnit.id
@@ -1257,7 +1282,7 @@ export function ArenaView({
                 src={enemy.spriteUrl}
                 fallbackSrc={getClanSpriteUrl(enemy.clan)}
                 alt={enemy.name}
-                className={`relative z-10 h-36 sm:h-44 w-auto scale-x-[-1] transition-all duration-200 ${
+                className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
                   isHit
                     ? 'brightness-150 drop-shadow-[0_0_24px_rgba(255,255,255,0.9)]'
                     : isTarget

@@ -103,6 +103,7 @@ export interface CombatStartResponse {
   combatSessionId: string;
   contextType: CombatContextType;
   contextRefId: string | null;
+  floorUrl?: string | null;
   backdropUrl?: string | null;
   player: CombatPlayerSheet;
   equippedSkills: CombatSkillDef[];
@@ -138,7 +139,8 @@ export interface CombatFinishResponse {
   };
 }
 
-export const ARENA_BACKDROP_URL = '/images/combat/arena_gothic_rooftop_1796522809019.jpg';
+export const ARENA_FLOOR_URL = '/uploads/arenas/4bbae05f-1975-4d62-893b-2c1d9aa79915.jpg';
+export const ARENA_BACKDROP_URL = '/uploads/arenas/96d0ae75-9f64-4f27-ae1a-2dfae8666017.png';
 
 export function getClanSpriteUrl(clan?: string | null): string {
   const norm = String(clan || '')
