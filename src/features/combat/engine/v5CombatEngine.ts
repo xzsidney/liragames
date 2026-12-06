@@ -130,7 +130,7 @@ export function createPlayerCombatUnit(
     maxWillpower,
     willpowerDamage: Math.min(maxWillpower, player.willpowerDamageSuperficial || 0),
     hunger: Math.max(0, Math.min(5, player.hunger ?? 1)),
-    atb: 18,
+    atb: 45,
     baseSpeed,
     cooldowns: {},
     statuses: [],

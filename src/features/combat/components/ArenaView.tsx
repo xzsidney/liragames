@@ -379,7 +379,7 @@ export function ArenaView({
         for (const u of clone) {
           if (!u.alive) continue;
           const speed = computeEffectiveSpeed(u);
-          u.atb += (speed / 28) * speedMultiplier;
+          u.atb += (speed / 45) * speedMultiplier;
           if (u.atb >= 100 && u.atb > maxAtb) {
             maxAtb = u.atb;
             readyUnit = u;
