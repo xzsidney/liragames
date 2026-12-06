@@ -4,6 +4,7 @@ import { extractApiError } from '@/features/auth/api/authApi';
 import {
   uploadGmImage,
   useCompendiumEquipmentsQuery,
+  useCompendiumLocationsQuery,
   useCreateAdventureMutation,
   useCreateStoryChoiceMutation,
   useCreateStoryNodeMutation,
@@ -20,20 +21,36 @@ import {
   useUpdateStoryChoiceMutation,
   useUpdateStoryNodeMutation,
 } from '@/features/gm/api/gmApi';
-import type { GmStoryChoice, GmStoryNode } from '@/features/gm/types/gmTypes';
+import { CombatEncounterEditor } from '@/features/gm/components/CombatEncounterEditor';
+import type {
+  CombatEnemySeedRef,
+  CombatTriggerMode,
+  CompendiumLocation,
+  GmStoryChoice,
+  GmStoryNode,
+  UnifiedPopulationItem,
+} from '@/features/gm/types/gmTypes';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
 
-export function StoriesTab() {
+export interface StoriesTabProps {
+  locations?: CompendiumLocation[];
+  populationItems?: UnifiedPopulationItem[];
+}
+
+export function StoriesTab({ locations, populationItems }: StoriesTabProps = {}) {
   const adventuresQuery = useGmAdventuresQuery();
   const themesQuery = useGmStoryThemesQuery();
   const attrsQuery = useDefinitionAttributesQuery();
   const skillsQuery = useDefinitionSkillsQuery();
   const equipmentsQuery = useCompendiumEquipmentsQuery();
+  const locationsQuery = useCompendiumLocationsQuery();
   const populationQuery = usePopulationListQuery();
+  const resolvedLocations = locations ?? locationsQuery.data ?? [];
+  const resolvedPopulation = populationItems ?? populationQuery.data?.items ?? [];
 
   const [selectedAdventureId, setSelectedAdventureId] = useState<string | null>(null);
   const adventureDetailQuery = useGmAdventureDetailQuery(selectedAdventureId);
@@ -82,6 +99,9 @@ export function StoriesTab() {
   const [choiceRequiredMoney, setChoiceRequiredMoney] = useState('');
   const [choiceRequiredEquipmentId, setChoiceRequiredEquipmentId] = useState('');
   const [choiceDirectorTag, setChoiceDirectorTag] = useState('');
+  const [choiceTriggerCombatOn, setChoiceTriggerCombatOn] = useState<CombatTriggerMode>('NONE');
+  const [choiceEnemies, setChoiceEnemies] = useState<CombatEnemySeedRef[]>([]);
+  const [choiceArenaBackdropUrl, setChoiceArenaBackdropUrl] = useState('');
 
   const [feedback, setFeedback] = useState<{
     variant: 'success' | 'error';
@@ -291,6 +311,11 @@ export function StoriesTab() {
       );
       setChoiceRequiredEquipmentId(existing.requiredEquipmentId ?? '');
       setChoiceDirectorTag(existing.directorOutcomeTag ?? '');
+      setChoiceTriggerCombatOn(existing.triggerCombatOn ?? 'NONE');
+      setChoiceEnemies(
+        Array.isArray(existing.combatEnemiesJson) ? existing.combatEnemiesJson : [],
+      );
+      setChoiceArenaBackdropUrl(existing.arenaBackdropUrl ?? '');
     } else {
       setEditingChoiceId(null);
       setChoiceText('');
@@ -303,6 +328,9 @@ export function StoriesTab() {
       setChoiceRequiredMoney('');
       setChoiceRequiredEquipmentId('');
       setChoiceDirectorTag('');
+      setChoiceTriggerCombatOn('NONE');
+      setChoiceEnemies([]);
+      setChoiceArenaBackdropUrl('');
     }
   };
 
@@ -322,6 +350,9 @@ export function StoriesTab() {
       requiredMoney: choiceRequiredMoney.trim() ? Number(choiceRequiredMoney) : null,
       requiredEquipmentId: choiceRequiredEquipmentId || null,
       directorOutcomeTag: choiceDirectorTag || null,
+      triggerCombatOn: choiceTriggerCombatOn,
+      combatEnemiesJson: choiceEnemies.length > 0 ? choiceEnemies : null,
+      arenaBackdropUrl: choiceArenaBackdropUrl.trim() || null,
     };
 
     if (editingChoiceId) {
@@ -823,6 +854,13 @@ export function StoriesTab() {
                                     (Dif {ch.difficulty})
                                   </Badge>
                                 )}
+                                {ch.triggerCombatOn && ch.triggerCombatOn !== 'NONE' && (
+                                  <Badge variant="blood">
+                                    Combate ({ch.triggerCombatOn}) ·{' '}
+                                    {Array.isArray(ch.combatEnemiesJson) ? ch.combatEnemiesJson.length : 0}{' '}
+                                    inimigo(s)
+                                  </Badge>
+                                )}
                                 {ch.successNodeId && (
                                   <span className="text-emerald-300">
                                     ✓ {nodeLabelMap.get(ch.successNodeId) ?? ch.successNodeId}
@@ -1034,6 +1072,19 @@ export function StoriesTab() {
                                 </select>
                               </div>
                             </div>
+
+                            {/* Arena Tática V5 (Combate) */}
+                            <CombatEncounterEditor
+                              triggerCombatOn={choiceTriggerCombatOn}
+                              onTriggerCombatOnChange={setChoiceTriggerCombatOn}
+                              enemies={choiceEnemies}
+                              onEnemiesChange={setChoiceEnemies}
+                              arenaBackdropUrl={choiceArenaBackdropUrl}
+                              onArenaBackdropUrlChange={setChoiceArenaBackdropUrl}
+                              populationItems={resolvedPopulation}
+                              locations={resolvedLocations}
+                              backdropPlaceholder="/uploads/arenas/... (senão usa o fundo da cena)"
+                            />
 
                             <Button
                               type="submit"

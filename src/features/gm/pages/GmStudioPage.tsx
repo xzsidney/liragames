@@ -232,9 +232,13 @@ export default function GmStudioPage() {
             />
           )}
 
-          {activeTab === 'missions' && <MissionsTab locations={locations} />}
+          {activeTab === 'missions' && (
+            <MissionsTab locations={locations} populationItems={populationItems} />
+          )}
 
-          {activeTab === 'stories' && <StoriesTab />}
+          {activeTab === 'stories' && (
+            <StoriesTab locations={locations} populationItems={populationItems} />
+          )}
 
           {activeTab === 'world-director' && <WorldDirectorTab locations={locations} />}
         </div>

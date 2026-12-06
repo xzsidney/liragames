@@ -293,6 +293,24 @@ export interface GmPlayerSummary {
   }>;
 }
 
+export type CombatTriggerMode = 'NONE' | 'ALWAYS' | 'ON_FAILURE';
+
+export interface CombatEnemySeedRef {
+  id: string;
+  name: string;
+  species?: WorldSpeciesType | string;
+  epithet?: string;
+  clan?: string;
+  threatTier?: number;
+  level?: number;
+  tier?: string;
+  spriteUrl?: string | null;
+  combatSpriteUrl?: string | null;
+  attributes?: Record<string, number>;
+  abilities?: Record<string, number>;
+  disciplines?: Record<string, number>;
+}
+
 export interface GmMissionIdleAction {
   id: string;
   missionId: string;
@@ -304,6 +322,8 @@ export interface GmMissionIdleAction {
   skillReq?: string | null;
   successText: string;
   failureText: string;
+  triggerCombatOn?: CombatTriggerMode;
+  combatEnemiesJson?: CombatEnemySeedRef[] | null;
   arenaBackdropUrl?: string | null;
 }
 
@@ -349,6 +369,8 @@ export interface GmStoryChoice {
   requiredMoney?: number | null;
   requiredEquipmentId?: string | null;
   directorOutcomeTag?: string | null;
+  triggerCombatOn?: CombatTriggerMode;
+  combatEnemiesJson?: CombatEnemySeedRef[] | null;
   arenaBackdropUrl?: string | null;
 }
 

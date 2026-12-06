@@ -1,8 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Edit3, Loader2, MapPin, Plus, Radar, Save, Trash2, Upload } from 'lucide-react';
+import { Edit3, Loader2, MapPin, Plus, Radar, Save, Trash2 } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
-  uploadGmImage,
   useCreateGmMissionMutation,
   useCreateMissionActionMutation,
   useDefinitionAttributesQuery,
@@ -10,13 +9,18 @@ import {
   useDeleteGmMissionMutation,
   useDeleteMissionActionMutation,
   useGmMissionsQuery,
+  usePopulationListQuery,
   useUpdateGmMissionMutation,
   useUpdateMissionActionMutation,
 } from '@/features/gm/api/gmApi';
+import { CombatEncounterEditor } from '@/features/gm/components/CombatEncounterEditor';
 import type {
+  CombatEnemySeedRef,
+  CombatTriggerMode,
   CompendiumLocation,
   GmMissionIdle,
   GmMissionIdleAction,
+  UnifiedPopulationItem,
 } from '@/features/gm/types/gmTypes';
 import { buildLocationHierarchy } from '@/features/gm/utils/gmHelpers';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
@@ -27,14 +31,17 @@ import { Input } from '@/shared/ui/Input';
 
 export interface MissionsTabProps {
   locations: CompendiumLocation[];
+  populationItems?: UnifiedPopulationItem[];
 }
 
 const MISSION_CATEGORIES = ['OPERATION', 'HUNT', 'INVESTIGATION', 'SOCIAL', 'SABOTAGE'];
 
-export function MissionsTab({ locations }: MissionsTabProps) {
+export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
   const missionsQuery = useGmMissionsQuery();
   const attrsQuery = useDefinitionAttributesQuery();
   const skillsQuery = useDefinitionSkillsQuery();
+  const populationQuery = usePopulationListQuery();
+  const resolvedPopulation = populationItems ?? populationQuery.data?.items ?? [];
 
   const createMissionMutation = useCreateGmMissionMutation();
   const updateMissionMutation = useUpdateGmMissionMutation();
@@ -68,8 +75,9 @@ export function MissionsTab({ locations }: MissionsTabProps) {
   const [actionDesc, setActionDesc] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
   const [actionFailure, setActionFailure] = useState('');
+  const [actionTriggerCombatOn, setActionTriggerCombatOn] = useState<CombatTriggerMode>('NONE');
+  const [actionEnemies, setActionEnemies] = useState<CombatEnemySeedRef[]>([]);
   const [actionBackdropUrl, setActionBackdropUrl] = useState('');
-  const [uploadingBackdrop, setUploadingBackdrop] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     variant: 'success' | 'error';
@@ -131,6 +139,8 @@ export function MissionsTab({ locations }: MissionsTabProps) {
     setActionDesc('');
     setActionSuccess('');
     setActionFailure('');
+    setActionTriggerCombatOn('NONE');
+    setActionEnemies([]);
     setActionBackdropUrl('');
   };
 
@@ -144,6 +154,8 @@ export function MissionsTab({ locations }: MissionsTabProps) {
     setActionDesc(act.description);
     setActionSuccess(act.successText);
     setActionFailure(act.failureText);
+    setActionTriggerCombatOn(act.triggerCombatOn ?? 'NONE');
+    setActionEnemies(Array.isArray(act.combatEnemiesJson) ? act.combatEnemiesJson : []);
     setActionBackdropUrl(act.arenaBackdropUrl ?? '');
   };
 
@@ -242,6 +254,8 @@ export function MissionsTab({ locations }: MissionsTabProps) {
       skillReq: actionSkill || null,
       successText: actionSuccess.trim(),
       failureText: actionFailure.trim(),
+      triggerCombatOn: actionTriggerCombatOn,
+      combatEnemiesJson: actionEnemies.length > 0 ? actionEnemies : null,
       arenaBackdropUrl: actionBackdropUrl.trim() || null,
     };
 
@@ -545,6 +559,13 @@ export function MissionsTab({ locations }: MissionsTabProps) {
                               {[act.attributeReq, act.skillReq].filter(Boolean).join(' + ')}
                             </Badge>
                           )}
+                          {act.triggerCombatOn && act.triggerCombatOn !== 'NONE' && (
+                            <Badge variant="blood">
+                              Combate ({act.triggerCombatOn}) ·{' '}
+                              {Array.isArray(act.combatEnemiesJson) ? act.combatEnemiesJson.length : 0}{' '}
+                              inimigo(s)
+                            </Badge>
+                          )}
                         </div>
                         <div className="flex gap-1.5">
                           <Button
@@ -664,44 +685,16 @@ export function MissionsTab({ locations }: MissionsTabProps) {
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                    Fundo da Arena desta Etapa (opcional)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={actionBackdropUrl}
-                      onChange={(e) => setActionBackdropUrl(e.target.value)}
-                      placeholder="/uploads/arenas/... (senão usa o fundo do bairro)"
-                      className="flex-1 rounded-xl border border-lead bg-charcoal px-3 py-2 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
-                    />
-                    <label className="inline-flex items-center gap-1.5 rounded-xl border border-gold-antique/60 bg-gold-antique/15 px-3 py-2 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright cursor-pointer hover:bg-gold-antique/25">
-                      {uploadingBackdrop ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      Subir
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="sr-only"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          setUploadingBackdrop(true);
-                          try {
-                            const url = await uploadGmImage(f, 'arenas');
-                            setActionBackdropUrl(url);
-                          } finally {
-                            setUploadingBackdrop(false);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
+                <CombatEncounterEditor
+                  triggerCombatOn={actionTriggerCombatOn}
+                  onTriggerCombatOnChange={setActionTriggerCombatOn}
+                  enemies={actionEnemies}
+                  onEnemiesChange={setActionEnemies}
+                  arenaBackdropUrl={actionBackdropUrl}
+                  onArenaBackdropUrlChange={setActionBackdropUrl}
+                  populationItems={resolvedPopulation}
+                  locations={locations}
+                />
 
                 <Button
                   type="submit"
