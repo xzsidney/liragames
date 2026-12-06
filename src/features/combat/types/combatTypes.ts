@@ -1,0 +1,142 @@
+export type CombatTargetType = 'SINGLE_ENEMY' | 'ALL_ENEMIES' | 'SELF' | 'ALL_ALLIES';
+export type CombatDamageType = 'SUPERFICIAL' | 'AGGRAVATED' | 'WILLPOWER' | 'NONE';
+export type CombatStatusEffect =
+  | 'CHARMED'
+  | 'HASTE'
+  | 'FORTIFIED'
+  | 'OBFUSCATED'
+  | 'STUNNED'
+  | 'VULNERABLE';
+
+export interface CombatSkillDef {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  iconKey: string;
+  disciplineSlug: string | null;
+  minDisciplineLevel: number;
+  minAttributeSlug: string | null;
+  minAttributeLevel: number;
+  unlockCostXp: number;
+  attributeSlug: string;
+  skillSlug: string;
+  targetType: CombatTargetType;
+  cooldownTurns: number;
+  rouseCost: number;
+  damageType: CombatDamageType;
+  baseDamageBonus: number;
+  atbShift: number;
+  statusEffect: CombatStatusEffect | null;
+  statusDuration: number;
+  statusValue: number | string | null;
+  isBasic: boolean;
+  isUnlocked?: boolean;
+  isEquipped?: boolean;
+  slotOrder?: number | null;
+  meetsRequirements?: boolean;
+  missingReason?: string | null;
+  canAffordXp?: boolean;
+}
+
+export interface CombatSkillsCatalogResponse {
+  character: {
+    id: string;
+    name: string;
+    experienceTotal: number;
+    experienceSpent: number;
+    experienceAvailable: number;
+  };
+  catalog: CombatSkillDef[];
+  equippedDeck: CombatSkillDef[];
+}
+
+export interface CombatEnemySeed {
+  id: string;
+  name: string;
+  epithet?: string;
+  clan?: string;
+  species?: string;
+  tier?: string;
+  attributes: Record<string, number>;
+  abilities: Record<string, number>;
+  disciplines?: Record<string, number>;
+}
+
+export interface CombatPlayerSheet {
+  id: string;
+  name: string;
+  clan: string;
+  generation: number;
+  avatarUrl: string | null;
+  hunger: number;
+  healthMax: number;
+  healthDamageSuperficial: number;
+  healthDamageAggravated: number;
+  willpowerMax: number;
+  willpowerDamageSuperficial: number;
+  attributes: Record<string, number>;
+  skills: Record<string, number>;
+  disciplines: Record<string, number>;
+}
+
+export type CombatContextType = 'AFK_MISSION' | 'CHRONICLE_NODE' | 'TRAINING';
+
+export interface CombatStartRequest {
+  characterId: string;
+  contextType: CombatContextType;
+  contextRefId?: string | null;
+  enemiesOverride?: CombatEnemySeed[] | null;
+}
+
+export interface CombatStartResponse {
+  combatSessionId: string;
+  contextType: CombatContextType;
+  contextRefId: string | null;
+  player: CombatPlayerSheet;
+  equippedSkills: CombatSkillDef[];
+  enemies: CombatEnemySeed[];
+}
+
+export interface CombatFinishRequest {
+  combatSessionId: string;
+  outcome: 'VICTORY' | 'DEFEAT';
+  playerState: {
+    superficialDamage: number;
+    aggravatedDamage: number;
+    willpowerDamage: number;
+    hunger: number;
+  };
+  defeatedEnemyIds: string[];
+  combatLogSummary: string[];
+}
+
+export interface CombatFinishResponse {
+  success: boolean;
+  outcome: 'VICTORY' | 'DEFEAT';
+  softKilledNpcs: string[];
+  characterVitals: {
+    healthMax: number;
+    healthDamageSuperficial: number;
+    healthDamageAggravated: number;
+    willpowerMax: number;
+    willpowerDamageSuperficial: number;
+    hunger: number;
+  };
+}
+
+export const ARENA_BACKDROP_URL = '/images/combat/arena_gothic_rooftop_1796522809019.jpg';
+
+export function getClanSpriteUrl(clan?: string | null): string {
+  const norm = String(clan || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (norm.includes('ventrue')) return '/images/combat/sprite_25d_ventrue_1796523445511.jpg';
+  if (norm.includes('nosferatu')) return '/images/combat/sprite_25d_nosferatu_1796523446500.jpg';
+  if (norm.includes('gangrel')) return '/images/combat/sprite_25d_gangrel_1796523447007.jpg';
+  if (norm.includes('tremere')) return '/images/combat/sprite_25d_tremere_1796523447176.jpg';
+  if (norm.includes('malkavian')) return '/images/combat/sprite_25d_malkavian_1796523449708.jpg';
+  return '/images/combat/sprite_25d_brujah_1796523445228.jpg';
+}

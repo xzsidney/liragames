@@ -144,6 +144,9 @@ export interface StoryChoiceResponse {
   directorNotes?: string[];
   progress: StoryProgress | null;
   character: unknown;
+  triggerCombat?: boolean;
+  combatChoiceId?: string | null;
+  combatEnemies?: Array<Record<string, unknown>> | null;
 }
 
 export interface StoryResetResponse {

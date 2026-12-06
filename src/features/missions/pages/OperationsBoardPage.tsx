@@ -7,6 +7,7 @@ import {
   Loader2,
   Map as MapIcon,
   ShieldAlert,
+  Swords,
   Zap,
 } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
@@ -181,6 +182,14 @@ export default function OperationsBoardPage() {
                 </strong>
               </span>
             </div>
+
+            <Link
+              to={`/personagem/${characterId}/arsenal`}
+              className={buttonVariants({ variant: 'gold', size: 'md' })}
+            >
+              <Swords className="h-4 w-4" aria-hidden="true" />
+              Deck de Combate
+            </Link>
 
             <Link
               to={`/personagem/${characterId}/mapa`}

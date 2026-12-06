@@ -11,9 +11,20 @@ import {
   ShieldAlert,
   Sparkles,
   Sun,
+  Swords,
   XCircle,
 } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
+import { ArenaView } from '@/features/combat/components/ArenaView';
+import {
+  useFinishCombatMutation,
+  useStartCombatMutation,
+} from '@/features/combat/hooks/useCombat';
+import type {
+  CombatEnemySeed,
+  CombatFinishRequest,
+  CombatStartResponse,
+} from '@/features/combat/types/combatTypes';
 import {
   useActiveMissionQuery,
   useCancelIdleMissionMutation,
@@ -49,6 +60,7 @@ export default function ActiveMissionPage() {
   const [shelterOpen, setShelterOpen] = useState(false);
   const [confirmAbortOpen, setConfirmAbortOpen] = useState(false);
   const [inspectedStepOrder, setInspectedStepOrder] = useState<number | null>(null);
+  const [combatSession, setCombatSession] = useState<CombatStartResponse | null>(null);
 
   const characterQuery = useCharacterDetailQuery(characterId);
   const nightQuery = useNightStatusQuery(characterId);
@@ -57,6 +69,8 @@ export default function ActiveMissionPage() {
 
   const resolveMutation = useResolveIdleMissionMutation(characterId);
   const cancelMutation = useCancelIdleMissionMutation(characterId);
+  const startCombatMutation = useStartCombatMutation();
+  const finishCombatMutation = useFinishCombatMutation(characterId);
 
   const activeMission = activeMissionQuery.data ?? null;
   const isPausedBySun = Boolean(activeMission?.isPausedBySunHazard);
@@ -185,6 +199,39 @@ export default function ActiveMissionPage() {
         setErrorMessage(extractApiError(err, 'Erro ao abortar operação.'));
       },
     });
+  };
+
+  const handleEnterArena = async () => {
+    if (!activeMission) return;
+    setErrorMessage(null);
+    try {
+      const session = await startCombatMutation.mutateAsync({
+        characterId,
+        contextType: 'AFK_MISSION',
+        contextRefId: activeMission.id,
+        enemiesOverride: (activeMission.combatEnemies as unknown as CombatEnemySeed[]) ?? null,
+      });
+      setCombatSession(session);
+    } catch (err) {
+      setErrorMessage(extractApiError(err, 'Não foi possível iniciar o combate tático.'));
+    }
+  };
+
+  const handleFinishArena = async (payload: CombatFinishRequest) => {
+    try {
+      await finishCombatMutation.mutateAsync(payload);
+      setCombatSession(null);
+      setBanner({
+        variant: payload.outcome === 'VICTORY' ? 'success' : 'error',
+        message:
+          payload.outcome === 'VICTORY'
+            ? 'Vitória na Arena Tática V5! Agora você pode concluir e coletar as recompensas da missão.'
+            : 'Você foi derrotado na Arena. Conclua a missão para registrar os danos.',
+      });
+      await activeMissionQuery.refetch();
+    } catch (err) {
+      setErrorMessage(extractApiError(err, 'Erro ao finalizar o combate.'));
+    }
   };
 
   return (
@@ -317,6 +364,35 @@ export default function ActiveMissionPage() {
               onSelectStep={(order) => setInspectedStepOrder(order)}
             />
 
+            {/* Alerta de Combate Tático Pendente */}
+            {activeMission.pendingCombat && (
+              <div className="rounded-2xl border-2 border-red-500/70 bg-gradient-to-r from-blood-deep/80 via-[#1b0b0f] to-obsidian p-5 shadow-[0_0_28px_rgba(220,38,38,0.28)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h3 className="font-serif text-base font-bold text-red-200 flex items-center gap-2">
+                    <Swords className="h-5 w-5 text-red-400" />
+                    Emboscada! Confronto Tático Obrigatório
+                  </h3>
+                  <p className="font-lore text-xs sm:text-sm text-parchment-warm">
+                    Inimigos bloquearam sua incursão. Entre na Arena Tática V5 para resolver o combate antes de coletar as recompensas.
+                  </p>
+                </div>
+                <Button
+                  variant="blood"
+                  size="lg"
+                  onClick={handleEnterArena}
+                  disabled={startCombatMutation.isPending}
+                  className="shrink-0"
+                >
+                  {startCombatMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Swords className="h-4 w-4" />
+                  )}
+                  <span>Entrar na Arena V5</span>
+                </Button>
+              </div>
+            )}
+
             {/* 4. Rodapé de Ações */}
             <section className="rounded-2xl border border-lead bg-obsidian/90 p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <Button
@@ -423,6 +499,23 @@ export default function ActiveMissionPage() {
             ? Você perderá o progresso das etapas atuais.
           </p>
         </div>
+      </Modal>
+
+      {/* Modal da Arena Tática V5 */}
+      <Modal
+        open={Boolean(combatSession)}
+        onClose={() => setCombatSession(null)}
+        title="Arena Tática V5 — Confronto da Missão"
+        className="max-w-5xl"
+      >
+        {combatSession && (
+          <ArenaView
+            session={combatSession}
+            onFinishCombat={handleFinishArena}
+            onCancel={() => setCombatSession(null)}
+            isSavingResult={finishCombatMutation.isPending}
+          />
+        )}
       </Modal>
     </GameShell>
   );

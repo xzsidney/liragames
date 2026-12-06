@@ -364,6 +364,10 @@ export interface ActiveIdleMissionResponse {
   currentStage?: number;
   totalStages?: number;
   readyToResolve?: boolean;
+  pendingCombat?: boolean;
+  combatResolved?: boolean;
+  combatOutcome?: 'VICTORY' | 'DEFEAT' | null;
+  combatEnemies?: Array<Record<string, unknown>> | null;
   currentReport?: ActiveMissionReport;
   DefinitionMissionIdle?: IdleMissionDefinition | null;
 }

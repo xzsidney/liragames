@@ -306,6 +306,23 @@ export default function CharacterSheetPage() {
               onOpenDelete={() => openModal('delete')}
             />
           </section>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-antique/35 bg-obsidian/80 px-5 py-3.5">
+            <div>
+              <h3 className="font-serif text-sm font-bold text-gold-bright">
+                Arsenal de Combate &amp; Deck V5 (Arena Tática)
+              </h3>
+              <p className="text-xs text-parchment-muted">
+                Compre skills com XP baseadas nas suas Disciplinas e monte seu deck de 4 habilidades.
+              </p>
+            </div>
+            <Link
+              to={`/personagem/${characterId}/arsenal`}
+              className={buttonVariants({ variant: 'gold', size: 'sm' })}
+            >
+              Abrir Deck de Combate
+            </Link>
+          </div>
         </main>
       </div>
 

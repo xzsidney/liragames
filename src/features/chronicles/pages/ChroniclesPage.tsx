@@ -3,6 +3,16 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import { useCharacterDetailQuery } from '@/features/character/hooks/useCharacterGame';
+import { ArenaView } from '@/features/combat/components/ArenaView';
+import {
+  useFinishCombatMutation,
+  useStartCombatMutation,
+} from '@/features/combat/hooks/useCombat';
+import type {
+  CombatEnemySeed,
+  CombatFinishRequest,
+  CombatStartResponse,
+} from '@/features/combat/types/combatTypes';
 import { ChroniclesLobby } from '@/features/chronicles/components/ChroniclesLobby';
 import { StoryDiceRollModal } from '@/features/chronicles/components/StoryDiceRollModal';
 import {
@@ -24,12 +34,16 @@ import { GameShell } from '@/shared/layout/GameShell';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
+import { Modal } from '@/shared/ui/Modal';
 
 interface PendingSceneTransition {
   rollDetails: StoryRollDetails;
   nextNode: StoryNode | null;
   rewards: StoryRewards | null;
   historyEntry: ChronicleHistoryEntry | null;
+  triggerCombat?: boolean;
+  combatChoiceId?: string | null;
+  combatEnemies?: CombatEnemySeed[] | null;
 }
 
 export default function ChroniclesPage() {
@@ -47,10 +61,13 @@ export default function ChroniclesPage() {
   const [pendingTransition, setPendingTransition] =
     useState<PendingSceneTransition | null>(null);
   const [frozenNodeBeforeRoll, setFrozenNodeBeforeRoll] = useState<StoryNode | null>(null);
+  const [combatSession, setCombatSession] = useState<CombatStartResponse | null>(null);
 
   const characterQuery = useCharacterDetailQuery(characterId);
   const adventuresQuery = useStoryAdventuresQuery(characterId);
   const progressQuery = useStoryProgressQuery(selectedAdventureId, characterId);
+  const startCombatMutation = useStartCombatMutation();
+  const finishCombatMutation = useFinishCombatMutation(characterId);
 
   const choiceMutation = useStoryChoiceMutation(
     characterId,
@@ -131,19 +148,38 @@ export default function ChroniclesPage() {
           nextNode: response.newNode,
           rewards: response.rewards,
           historyEntry,
+          triggerCombat: response.triggerCombat,
+          combatChoiceId: response.combatChoiceId,
+          combatEnemies: (response.combatEnemies as unknown as CombatEnemySeed[]) ?? null,
         });
       } else {
         if (historyEntry) {
           setSceneHistory((prev) => [...prev, historyEntry]);
         }
         setLastRewards(response.rewards ?? null);
+        if (response.triggerCombat) {
+          const session = await startCombatMutation.mutateAsync({
+            characterId,
+            contextType: 'CHRONICLE_NODE',
+            contextRefId: response.combatChoiceId ?? choiceId,
+            enemiesOverride: (response.combatEnemies as unknown as CombatEnemySeed[]) ?? null,
+          });
+          setCombatSession(session);
+        }
       }
     } catch (error) {
       setErrorMessage(extractApiError(error, 'Erro ao processar sua escolha na crônica.'));
     }
   };
 
-  const handleContinueAfterRoll = () => {
+  const handleContinueAfterRoll = async () => {
+    const combatToStart = pendingTransition?.triggerCombat
+      ? {
+          choiceId: pendingTransition.combatChoiceId ?? null,
+          enemies: pendingTransition.combatEnemies ?? null,
+        }
+      : null;
+
     if (pendingTransition) {
       if (pendingTransition.historyEntry) {
         setSceneHistory((prev) => [...prev, pendingTransition.historyEntry!]);
@@ -152,6 +188,29 @@ export default function ChroniclesPage() {
     }
     setPendingTransition(null);
     setFrozenNodeBeforeRoll(null);
+
+    if (combatToStart) {
+      try {
+        const session = await startCombatMutation.mutateAsync({
+          characterId,
+          contextType: 'CHRONICLE_NODE',
+          contextRefId: combatToStart.choiceId,
+          enemiesOverride: combatToStart.enemies,
+        });
+        setCombatSession(session);
+      } catch (err) {
+        setErrorMessage(extractApiError(err, 'Erro ao iniciar combate da crônica.'));
+      }
+    }
+  };
+
+  const handleFinishChronicleCombat = async (payload: CombatFinishRequest) => {
+    try {
+      await finishCombatMutation.mutateAsync(payload);
+      setCombatSession(null);
+    } catch (err) {
+      setErrorMessage(extractApiError(err, 'Erro ao salvar resultado do combate.'));
+    }
   };
 
   const displayedNode =
@@ -238,6 +297,22 @@ export default function ChroniclesPage() {
         rewards={pendingTransition?.rewards ?? null}
         onContinue={handleContinueAfterRoll}
       />
+
+      <Modal
+        open={Boolean(combatSession)}
+        onClose={() => setCombatSession(null)}
+        title="Arena Tática V5 — Confronto na Crônica"
+        className="max-w-5xl"
+      >
+        {combatSession && (
+          <ArenaView
+            session={combatSession}
+            onFinishCombat={handleFinishChronicleCombat}
+            onCancel={() => setCombatSession(null)}
+            isSavingResult={finishCombatMutation.isPending}
+          />
+        )}
+      </Modal>
     </GameShell>
   );
 }
