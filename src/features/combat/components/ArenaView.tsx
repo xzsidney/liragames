@@ -27,8 +27,11 @@ import { Sprite25D } from '@/features/combat/components/Sprite25D';
 import { soundFx } from '@/features/combat/engine/soundFx';
 import {
   applyV5Damage,
+  BASIC_ATTACK_SKILL,
+  canUseSkillWithGear,
   type CombatUnit,
   computeEffectiveSpeed,
+  computeSkillDamage,
   createEnemyCombatUnit,
   createPlayerCombatUnit,
   getDefenseDicePool,
@@ -190,11 +193,9 @@ function OverheadUnitHud({
   largeText: boolean;
 }) {
   const isAlly = unit.faction === 'player';
-  const healthBoxes = Array.from({ length: unit.maxHealth }, (_, i) => {
-    if (i < unit.aggravatedDamage) return 'aggravated';
-    if (i < unit.aggravatedDamage + unit.superficialDamage) return 'superficial';
-    return 'healthy';
-  });
+  const totalDmg = Math.min(unit.maxHealth, unit.aggravatedDamage + unit.superficialDamage);
+  const currentHp = Math.max(0, unit.maxHealth - totalDmg);
+  const hpPct = Math.round((currentHp / Math.max(1, unit.maxHealth)) * 100);
 
   return (
     <div
@@ -233,35 +234,27 @@ function OverheadUnitHud({
                   : 'text-[#9A9790]'
           }`}
         >
-          {isActing ? 'TURNO' : isTarget ? 'ALVO' : unit.clan.slice(0, 4)}
+          {isActing ? 'TURNO' : isTarget ? 'ALVO' : `${currentHp}/${unit.maxHealth}`}
         </span>
       </div>
 
       <div
-        className={`flex w-full gap-[2px] rounded border p-[2px] shadow-md ${
+        className={`relative h-[10px] w-full overflow-hidden rounded border p-[1px] shadow-md ${
           highContrast ? 'border-white bg-black' : 'border-black/80 bg-black/85'
         }`}
       >
-        {healthBoxes.map((box, idx) => (
-          <span
-            key={idx}
-            className={`${largeText ? 'h-[9px]' : 'h-[7px]'} flex-1 rounded-[1px] ${
-              box === 'aggravated'
-                ? 'bg-[#EF4444]'
-                : box === 'superficial'
-                  ? highContrast
-                    ? 'bg-slate-200'
-                    : 'bg-[#CBD5E1]/65'
-                  : isAlly
-                    ? highContrast
-                      ? 'bg-emerald-400'
-                      : 'bg-[#22C55E]'
-                    : highContrast
-                      ? 'bg-amber-400'
-                      : 'bg-[#EA580C]'
-            }`}
-          />
-        ))}
+        <div
+          className={`h-full rounded-[1px] transition-all duration-300 ${
+            isAlly
+              ? highContrast
+                ? 'bg-emerald-400'
+                : 'bg-[#22C55E]'
+              : highContrast
+                ? 'bg-amber-400'
+                : 'bg-[#EA580C]'
+          }`}
+          style={{ width: `${hpPct}%` }}
+        />
       </div>
 
       {/* ATB Bar */}
@@ -513,9 +506,10 @@ export function ArenaView({
 
             const netSuccesses = attackRoll.totalSuccesses - defRoll.totalSuccesses;
             if (netSuccesses > 0) {
-              const rawDmg = netSuccesses + Number(skill.baseDamageBonus || 0);
+              const rawDmg = computeSkillDamage(actor, skill, netSuccesses);
+              const isFixedOne = skill.damageFormula === 'FIXED_1';
               if (skill.damageType !== 'NONE') {
-                const dmgRes = applyV5Damage(tgt, rawDmg, skill.damageType);
+                const dmgRes = applyV5Damage(tgt, rawDmg, skill.damageType, isFixedOne);
                 soundFx.playHit(skill.damageType === 'AGGRAVATED');
                 const tone =
                   skill.damageType === 'AGGRAVATED'
@@ -650,6 +644,8 @@ export function ArenaView({
         aggravatedDamage: playerUnit.aggravatedDamage,
         willpowerDamage: playerUnit.willpowerDamage,
         hunger: playerUnit.hunger,
+        arenaHpDamage: playerUnit.superficialDamage + playerUnit.aggravatedDamage,
+        arenaMaxHp: playerUnit.maxHealth,
       },
       defeatedEnemyIds: enemyUnits.filter((e) => !e.alive).map((e) => e.id),
       combatLogSummary: combatLogs.slice(0, 10).map((l) => `${l.actorName}: ${l.summary}`),
@@ -937,6 +933,7 @@ export function ArenaView({
                 {playerUnit.name}
               </p>
               <p className="text-xs text-parchment-muted">
+                HP: <span className="font-mono font-bold text-emerald-400">{Math.max(0, playerUnit.maxHealth - playerUnit.superficialDamage - playerUnit.aggravatedDamage)}/{playerUnit.maxHealth}</span> ·
                 Fome: <span className="font-mono font-bold text-red-400">{playerUnit.hunger}/5</span> ·
                 FdV: <span className="font-mono font-bold text-sky-300">{playerUnit.maxWillpower - playerUnit.willpowerDamage}/{playerUnit.maxWillpower}</span>
               </p>
@@ -985,15 +982,17 @@ export function ArenaView({
           </div>
         </div>
 
-        {/* 4-Slot Skill Deck */}
+        {/* 4-Action Bar: Ataque Básico Fixo + 3 Skills */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {playerUnit.skillsDeck.map((skill) => {
             const cd = playerUnit.cooldowns[skill.id] ?? 0;
             const style = getSkillStyle(skill);
             const Icon = style.Icon;
             const pool = getSkillDicePool(playerUnit, skill);
+            const gearCheck = canUseSkillWithGear(playerUnit, skill);
             const isSelected = selectedSkill?.id === skill.id;
-            const canUse = isPlayerTurn && cd === 0;
+            const isBasicSlot = skill.id === BASIC_ATTACK_SKILL.id;
+            const canUse = isPlayerTurn && cd === 0 && gearCheck.allowed;
 
             return (
               <button
@@ -1029,17 +1028,19 @@ export function ArenaView({
                 </div>
 
                 <p className={`mt-1 line-clamp-2 text-parchment-muted ${largeText ? 'text-xs' : 'text-[11px]'}`}>
-                  {skill.description}
+                  {gearCheck.allowed ? skill.description : `🔒 ${gearCheck.reason}`}
                 </p>
 
                 <div className="mt-2 flex w-full items-center justify-between text-[10px] font-mono text-parchment-muted">
-                  <span>{skill.disciplineSlug || 'Básica'}</span>
+                  <span>{isBasicSlot ? 'Fixo (Dano 1)' : skill.disciplineSlug || 'Básica'}</span>
                   <span>
-                    {cd > 0
-                      ? `Recarga: ${cd}t`
-                      : skill.rouseCost > 0
-                        ? 'Rouse 1'
-                        : 'Livre'}
+                    {!gearCheck.allowed
+                      ? 'Sem Arma'
+                      : cd > 0
+                        ? `Recarga: ${cd}t`
+                        : skill.rouseCost > 0
+                          ? 'Rouse 1'
+                          : 'Livre'}
                   </span>
                 </div>
               </button>

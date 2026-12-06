@@ -1,5 +1,7 @@
 export type CombatTargetType = 'SINGLE_ENEMY' | 'ALL_ENEMIES' | 'SELF' | 'ALL_ALLIES';
 export type CombatDamageType = 'SUPERFICIAL' | 'AGGRAVATED' | 'WILLPOWER' | 'NONE';
+export type CombatDamageFormula = 'FIXED_1' | 'WEAPON_DAMAGE' | 'STAT_SCALING' | 'MARGIN_PLUS_BONUS';
+export type CombatEquipmentType = 'ARMA_FOGO' | 'ARMA_BRANCA' | 'ARMA_ARREMESSO' | 'EXPLOSIVO';
 export type CombatStatusEffect =
   | 'CHARMED'
   | 'HASTE'
@@ -26,6 +28,8 @@ export interface CombatSkillDef {
   rouseCost: number;
   damageType: CombatDamageType;
   baseDamageBonus: number;
+  requiredEquipmentType?: CombatEquipmentType | null;
+  damageFormula?: CombatDamageFormula;
   atbShift: number;
   statusEffect: CombatStatusEffect | null;
   statusDuration: number;
@@ -57,6 +61,7 @@ export interface CombatEnemySeed {
   epithet?: string;
   clan?: string;
   species?: string;
+  level?: number;
   tier?: string;
   attributes: Record<string, number>;
   abilities: Record<string, number>;
@@ -78,6 +83,8 @@ export interface CombatPlayerSheet {
   attributes: Record<string, number>;
   skills: Record<string, number>;
   disciplines: Record<string, number>;
+  equippedWeapons?: Record<string, { name: string; damage: number }>;
+  armorLevel?: number;
 }
 
 export type CombatContextType = 'AFK_MISSION' | 'CHRONICLE_NODE' | 'TRAINING';
@@ -106,6 +113,8 @@ export interface CombatFinishRequest {
     aggravatedDamage: number;
     willpowerDamage: number;
     hunger: number;
+    arenaHpDamage?: number;
+    arenaMaxHp?: number;
   };
   defeatedEnemyIds: string[];
   combatLogSummary: string[];

@@ -43,7 +43,7 @@ function stripBlackBackground(src: string): Promise<string> {
           const g = data[p + 1];
           const b = data[p + 2];
           const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
-          return maxC <= 26 && r + g + b <= 58;
+          return maxC <= 38 && r + g + b <= 92;
         };
 
         const enqueueIfBlack = (x: number, y: number) => {

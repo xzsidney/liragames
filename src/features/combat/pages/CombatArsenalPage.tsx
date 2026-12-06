@@ -82,10 +82,10 @@ export default function CombatArsenalPage() {
       }
       nextIds = currentIds.filter((id) => id !== skill.id);
     } else {
-      if (currentIds.length >= 4) {
+      if (currentIds.length >= 3) {
         setBanner({
           variant: 'error',
-          message: 'O deck comporta no máximo 4 skills. Desequipe uma antes de adicionar outra.',
+          message: 'O deck comporta no máximo 3 skills (além do Ataque Básico fixo). Desequipe uma antes de adicionar outra.',
         });
         return;
       }
@@ -190,7 +190,7 @@ export default function CombatArsenalPage() {
               Arsenal de Combate &amp; Deck V5
             </h1>
             <p className="font-lore text-sm text-parchment-muted mt-1">
-              Compre técnicas de Disciplina com XP e equipe até 4 skills para levar às missões e crônicas.
+              Compre técnicas de Disciplina com XP e equipe até 3 skills para levar às missões (além do Ataque Básico fixo de 1 dano).
             </p>
           </div>
 
@@ -224,19 +224,39 @@ export default function CombatArsenalPage() {
           <AlertBanner variant={banner.variant}>{banner.message}</AlertBanner>
         )}
 
-        {/* Active Deck (4 Slots) */}
+        {/* Active Deck (1 Fixo + 3 Slots) */}
         <Card variant="accent" className="p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-sm uppercase tracking-[0.18em] text-gold-bright font-bold">
-              Deck Equipado ({equippedDeck.length}/4 Slots)
+              Deck da Arena: Ataque Básico + {equippedDeck.length}/3 Skills
             </h2>
             <span className="text-xs text-parchment-muted">
-              Clique em "Desequipar" abaixo para liberar um slot
+              Se não escolher antes da missão, usa o último deck salvo
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((idx) => {
+            {/* Slot 0 Fixo */}
+            <div className="flex flex-col justify-between rounded-lg border border-white/25 bg-obsidian/70 p-3">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-serif text-sm font-bold text-parchment">
+                    Fixo. Ataque Básico
+                  </span>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-parchment">
+                    Dano 1
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-parchment-muted">
+                  Força + Briga · Sem custo ou recarga
+                </p>
+              </div>
+              <span className="mt-2 self-end text-[10px] font-mono text-emerald-300">
+                Sempre ativo
+              </span>
+            </div>
+
+            {[0, 1, 2].map((idx) => {
               const skill = equippedDeck[idx];
               if (!skill) {
                 return (
