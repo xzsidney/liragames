@@ -75,6 +75,7 @@ export function PopulationEditForm({
     String(character.currentLocationId ?? ''),
   );
   const [avatarUrl, setAvatarUrl] = useState(String(character.avatarUrl ?? ''));
+  const [combatSpriteUrl, setCombatSpriteUrl] = useState(String(character.combatSpriteUrl ?? ''));
   const [history, setHistory] = useState(String(character.history ?? ''));
   const [appearance, setAppearance] = useState(String(character.appearance ?? ''));
   const [healthMax, setHealthMax] = useState(Number(character.healthMax ?? 6));
@@ -174,6 +175,7 @@ export function PopulationEditForm({
 
   const [showSkillsEditor, setShowSkillsEditor] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingSprite, setUploadingSprite] = useState(false);
 
   const handleUploadFile = async (file: File) => {
     setUploadingAvatar(true);
@@ -182,6 +184,16 @@ export function PopulationEditForm({
       setAvatarUrl(url);
     } finally {
       setUploadingAvatar(false);
+    }
+  };
+
+  const handleUploadSprite = async (file: File) => {
+    setUploadingSprite(true);
+    try {
+      const url = await uploadGmImage(file, 'sprites');
+      setCombatSpriteUrl(url);
+    } finally {
+      setUploadingSprite(false);
     }
   };
 
@@ -200,6 +212,7 @@ export function PopulationEditForm({
       homeLocationId: homeLocationId || null,
       currentLocationId: currentLocationId || null,
       avatarUrl: avatarUrl.trim() || null,
+      combatSpriteUrl: combatSpriteUrl.trim() || null,
       history,
       appearance,
       healthMax: Number(healthMax) || 5,
@@ -334,6 +347,37 @@ export function PopulationEditForm({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) void handleUploadFile(f);
+                }}
+              />
+            </label>
+          </div>
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+            Sprite de Combate (Arena 2.5D)
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={combatSpriteUrl}
+              onChange={(e) => setCombatSpriteUrl(e.target.value)}
+              placeholder="/uploads/sprites/... (opcional, senão usa padrão do clã)"
+              className="flex-1 rounded-xl border border-lead bg-obsidian px-3 py-2.5 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+            />
+            <label className="inline-flex items-center gap-1.5 rounded-xl border border-gold-antique/60 bg-gold-antique/15 px-3 py-2 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright cursor-pointer hover:bg-gold-antique/25">
+              {uploadingSprite ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              Subir Sprite
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleUploadSprite(f);
                 }}
               />
             </label>

@@ -63,6 +63,7 @@ export interface CombatEnemySeed {
   species?: string;
   level?: number;
   tier?: string;
+  spriteUrl?: string | null;
   attributes: Record<string, number>;
   abilities: Record<string, number>;
   disciplines?: Record<string, number>;
@@ -74,6 +75,8 @@ export interface CombatPlayerSheet {
   clan: string;
   generation: number;
   avatarUrl: string | null;
+  spriteUrl?: string | null;
+  combatSpriteUrl?: string | null;
   hunger: number;
   healthMax: number;
   healthDamageSuperficial: number;
@@ -100,6 +103,7 @@ export interface CombatStartResponse {
   combatSessionId: string;
   contextType: CombatContextType;
   contextRefId: string | null;
+  backdropUrl?: string | null;
   player: CombatPlayerSheet;
   equippedSkills: CombatSkillDef[];
   enemies: CombatEnemySeed[];

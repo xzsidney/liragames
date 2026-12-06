@@ -43,11 +43,13 @@ import {
 } from '@/features/combat/engine/v5CombatEngine';
 import {
   ARENA_BACKDROP_URL,
+  getClanSpriteUrl,
   type CombatFinishRequest,
   type CombatSkillDef,
   type CombatStartResponse,
   type CombatStatusEffect,
 } from '@/features/combat/types/combatTypes';
+import { resolveMediaUrl } from '@/shared/lib/media';
 import { Button } from '@/shared/ui/Button';
 
 interface CombatLogEntry {
@@ -659,6 +661,12 @@ export function ArenaView({
   const selectedSkill =
     playerUnit.skillsDeck.find((s) => s.id === selectedSkillId) ?? playerUnit.skillsDeck[0] ?? null;
 
+  const [backdropFallback, setBackdropFallback] = useState(false);
+
+  const resolvedBackdrop = backdropFallback
+    ? ARENA_BACKDROP_URL
+    : resolveMediaUrl(session.backdropUrl) || ARENA_BACKDROP_URL;
+
   const isPlayerTurn = activeUnit?.faction === 'player' && !battleOutcome;
 
   return (
@@ -761,8 +769,11 @@ export function ArenaView({
       {/* 2.5D Battlefield Stage */}
       <div className="relative h-[320px] sm:h-[380px] w-full overflow-hidden bg-[#0D0B10]">
         <img
-          src={ARENA_BACKDROP_URL}
+          src={resolvedBackdrop}
           alt="Arena Gótica"
+          onError={() => {
+            if (!backdropFallback) setBackdropFallback(true);
+          }}
           className={`h-full w-full object-cover object-center ${
             highContrast ? 'opacity-35 contrast-125' : 'opacity-70'
           }`}
@@ -789,6 +800,7 @@ export function ArenaView({
           <div className="relative mt-1 flex items-center justify-center">
             <Sprite25D
               src={playerUnit.spriteUrl}
+              fallbackSrc={getClanSpriteUrl(playerUnit.clan)}
               alt={playerUnit.name}
               className={`h-36 sm:h-44 w-auto transition-transform duration-300 ${
                 activeUnitId === playerUnit.id ? 'drop-shadow-[0_0_16px_rgba(251,191,36,0.55)] scale-105' : ''
@@ -838,6 +850,7 @@ export function ArenaView({
               <div className="relative mt-1 flex items-center justify-center">
                 <Sprite25D
                   src={enemy.spriteUrl}
+                  fallbackSrc={getClanSpriteUrl(enemy.clan)}
                   alt={enemy.name}
                   className={`h-36 sm:h-44 w-auto scale-x-[-1] transition-transform duration-300 ${
                     isTarget ? 'drop-shadow-[0_0_14px_rgba(248,113,113,0.7)]' : ''

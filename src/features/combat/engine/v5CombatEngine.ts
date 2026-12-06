@@ -6,6 +6,7 @@ import {
   type CombatStatusEffect,
   getClanSpriteUrl,
 } from '@/features/combat/types/combatTypes';
+import { resolveMediaUrl } from '@/shared/lib/media';
 
 export interface RolledDie {
   value: number;
@@ -172,7 +173,7 @@ export function createPlayerCombatUnit(
     clan: player.clan || 'Brujah',
     level: playerLevel,
     faction: 'player',
-    spriteUrl: getClanSpriteUrl(player.clan),
+    spriteUrl: resolveMediaUrl(player.spriteUrl || player.combatSpriteUrl) || getClanSpriteUrl(player.clan),
     attributes: player.attributes,
     skills: player.skills,
     disciplines: player.disciplines,
@@ -241,7 +242,7 @@ export function createEnemyCombatUnit(enemy: CombatEnemySeed, idx: number): Comb
     clan: enemy.clan || 'Gangrel',
     level,
     faction: 'enemy',
-    spriteUrl: getClanSpriteUrl(enemy.clan),
+    spriteUrl: resolveMediaUrl(enemy.spriteUrl) || getClanSpriteUrl(enemy.clan),
     attributes: attrs,
     skills,
     disciplines,

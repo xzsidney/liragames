@@ -54,7 +54,7 @@ export const GM_QUERY_KEYS = {
 
 export async function uploadGmImage(
   file: File,
-  folder: 'characters' | 'stories' = 'characters',
+  folder: 'characters' | 'stories' | 'arenas' | 'sprites' = 'characters',
 ): Promise<string> {
   const formData = new FormData();
   formData.append('folder', folder);
@@ -86,6 +86,28 @@ export function useCompendiumLocationsQuery() {
       return Array.isArray(data) ? data : [];
     },
     staleTime: 5 * 60_000,
+  });
+}
+
+export function useUpdateCompendiumLocationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: { arenaBackdropUrl?: string | null; description?: string | null };
+    }) => {
+      const { data } = await httpClient.put<CompendiumLocation>(
+        `/api/gm/compendium/locations/${id}`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.locations });
+    },
   });
 }
 

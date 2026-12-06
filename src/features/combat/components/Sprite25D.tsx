@@ -31,6 +31,29 @@ function stripBlackBackground(src: string): Promise<string> {
         const imageData = ctx.getImageData(0, 0, w, h);
         const data = imageData.data;
 
+        // If the image already has transparent border pixels (e.g. PNG/WEBP cutout),
+        // keep it untouched to preserve crisp edges and full opacity.
+        let hasTransparentBorder = false;
+        for (let x = 0; x < w; x += Math.max(1, Math.floor(w / 16))) {
+          if (data[x * 4 + 3] < 250 || data[((h - 1) * w + x) * 4 + 3] < 250) {
+            hasTransparentBorder = true;
+            break;
+          }
+        }
+        if (!hasTransparentBorder) {
+          for (let y = 0; y < h; y += Math.max(1, Math.floor(h / 16))) {
+            if (data[(y * w) * 4 + 3] < 250 || data[(y * w + (w - 1)) * 4 + 3] < 250) {
+              hasTransparentBorder = true;
+              break;
+            }
+          }
+        }
+        if (hasTransparentBorder) {
+          processedSpriteCache.set(src, src);
+          resolve(src);
+          return;
+        }
+
         const visited = new Uint8Array(w * h);
         const isBg = new Uint8Array(w * h);
         const queue = new Int32Array(w * h);
@@ -113,16 +136,22 @@ function stripBlackBackground(src: string): Promise<string> {
 
 interface Sprite25DProps {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
 }
 
-export function Sprite25D({ src, alt, className = '' }: Sprite25DProps) {
+export function Sprite25D({ src, fallbackSrc, alt, className = '' }: Sprite25DProps) {
   const [cutoutUrl, setCutoutUrl] = useState<string>(() => processedSpriteCache.get(src) ?? src);
   const [isProcessed, setIsProcessed] = useState<boolean>(() => processedSpriteCache.has(src));
+  const [failed, setFailed] = useState<boolean>(false);
 
   useEffect(() => {
     let mounted = true;
+    setFailed(false);
+    setCutoutUrl(processedSpriteCache.get(src) ?? src);
+    setIsProcessed(processedSpriteCache.has(src));
+
     stripBlackBackground(src)
       .then((url) => {
         if (mounted) {
@@ -133,6 +162,7 @@ export function Sprite25D({ src, alt, className = '' }: Sprite25DProps) {
       .catch(() => {
         if (mounted) {
           setCutoutUrl(src);
+          setIsProcessed(true);
         }
       });
     return () => {
@@ -140,12 +170,20 @@ export function Sprite25D({ src, alt, className = '' }: Sprite25DProps) {
     };
   }, [src]);
 
+  const activeSrc = failed && fallbackSrc ? fallbackSrc : cutoutUrl;
+
   return (
     <img
-      src={cutoutUrl}
+      src={activeSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       draggable={false}
+      onError={() => {
+        if (!failed && fallbackSrc && activeSrc !== fallbackSrc) {
+          setFailed(true);
+          setIsProcessed(true);
+        }
+      }}
       style={
         !isProcessed
           ? {
@@ -155,7 +193,7 @@ export function Sprite25D({ src, alt, className = '' }: Sprite25DProps) {
             }
           : undefined
       }
-      className={`select-none pointer-events-none object-contain ${className}`}
+      className={`select-none pointer-events-none object-contain mix-blend-normal ${className}`}
     />
   );
 }

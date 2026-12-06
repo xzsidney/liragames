@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Edit3, Loader2, MapPin, Plus, Radar, Save, Trash2 } from 'lucide-react';
+import { Edit3, Loader2, MapPin, Plus, Radar, Save, Trash2, Upload } from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
+  uploadGmImage,
   useCreateGmMissionMutation,
   useCreateMissionActionMutation,
   useDefinitionAttributesQuery,
@@ -67,6 +68,8 @@ export function MissionsTab({ locations }: MissionsTabProps) {
   const [actionDesc, setActionDesc] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
   const [actionFailure, setActionFailure] = useState('');
+  const [actionBackdropUrl, setActionBackdropUrl] = useState('');
+  const [uploadingBackdrop, setUploadingBackdrop] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     variant: 'success' | 'error';
@@ -128,6 +131,7 @@ export function MissionsTab({ locations }: MissionsTabProps) {
     setActionDesc('');
     setActionSuccess('');
     setActionFailure('');
+    setActionBackdropUrl('');
   };
 
   const loadActionIntoForm = (act: GmMissionIdleAction) => {
@@ -140,6 +144,7 @@ export function MissionsTab({ locations }: MissionsTabProps) {
     setActionDesc(act.description);
     setActionSuccess(act.successText);
     setActionFailure(act.failureText);
+    setActionBackdropUrl(act.arenaBackdropUrl ?? '');
   };
 
   const handleSaveMission = (e: FormEvent) => {
@@ -237,6 +242,7 @@ export function MissionsTab({ locations }: MissionsTabProps) {
       skillReq: actionSkill || null,
       successText: actionSuccess.trim(),
       failureText: actionFailure.trim(),
+      arenaBackdropUrl: actionBackdropUrl.trim() || null,
     };
 
     setFeedback(null);
@@ -656,6 +662,45 @@ export function MissionsTab({ locations }: MissionsTabProps) {
                     onChange={(e) => setActionFailure(e.target.value)}
                     required
                   />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                    Fundo da Arena desta Etapa (opcional)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={actionBackdropUrl}
+                      onChange={(e) => setActionBackdropUrl(e.target.value)}
+                      placeholder="/uploads/arenas/... (senão usa o fundo do bairro)"
+                      className="flex-1 rounded-xl border border-lead bg-charcoal px-3 py-2 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+                    />
+                    <label className="inline-flex items-center gap-1.5 rounded-xl border border-gold-antique/60 bg-gold-antique/15 px-3 py-2 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright cursor-pointer hover:bg-gold-antique/25">
+                      {uploadingBackdrop ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      Subir
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="sr-only"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          setUploadingBackdrop(true);
+                          try {
+                            const url = await uploadGmImage(f, 'arenas');
+                            setActionBackdropUrl(url);
+                          } finally {
+                            setUploadingBackdrop(false);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <Button

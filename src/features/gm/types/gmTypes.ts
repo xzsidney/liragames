@@ -151,6 +151,7 @@ export interface UnifiedPopulationItem {
   concept: string | null;
   faction: string | null;
   avatarUrl: string | null;
+  combatSpriteUrl?: string | null;
   status: string;
   threatTier: number;
   activeSchedule: ActiveScheduleType;
@@ -190,6 +191,7 @@ export interface CompendiumLocation {
   level: number;
   parentId?: string | null;
   attributes?: string | Record<string, unknown> | null;
+  arenaBackdropUrl?: string | null;
 }
 
 export interface DefinitionClanItem {
@@ -302,6 +304,7 @@ export interface GmMissionIdleAction {
   skillReq?: string | null;
   successText: string;
   failureText: string;
+  arenaBackdropUrl?: string | null;
 }
 
 export interface GmMissionIdle {
@@ -346,6 +349,7 @@ export interface GmStoryChoice {
   requiredMoney?: number | null;
   requiredEquipmentId?: string | null;
   directorOutcomeTag?: string | null;
+  arenaBackdropUrl?: string | null;
 }
 
 export interface GmStoryNode {

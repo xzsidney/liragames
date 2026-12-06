@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Loader2, MapPin, Plus, Search, Shield } from 'lucide-react';
+import { ImageIcon, Loader2, MapPin, Plus, Save, Search, Shield, Upload } from 'lucide-react';
+import { uploadGmImage, useUpdateCompendiumLocationMutation } from '@/features/gm/api/gmApi';
 import {
   SPECIES_LIST,
   SPECIES_META,
@@ -12,6 +13,7 @@ import {
   parseLocationAttributes,
 } from '@/features/gm/utils/gmHelpers';
 import { cn } from '@/shared/lib/cn';
+import { resolveMediaUrl } from '@/shared/lib/media';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
@@ -34,6 +36,9 @@ export function DistrictsTab({
 }: DistrictsTabProps) {
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
+  const [backdropDrafts, setBackdropDrafts] = useState<Record<string, string>>({});
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const updateLocationMutation = useUpdateCompendiumLocationMutation();
 
   const hierarchy = useMemo(() => buildLocationHierarchy(locations), [locations]);
 
@@ -185,6 +190,88 @@ export function DistrictsTab({
                   </span>
                 </div>
               </div>
+
+              {/* Fundo de Arena do Bairro */}
+              {(() => {
+                const draftVal =
+                  backdropDrafts[district.id] !== undefined
+                    ? backdropDrafts[district.id]
+                    : district.arenaBackdropUrl ?? '';
+                const previewSrc = resolveMediaUrl(draftVal);
+                return (
+                  <div className="rounded-xl border border-lead bg-obsidian/70 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                        <ImageIcon className="h-3.5 w-3.5 text-gold-bright" />
+                        Fundo de Arena do Bairro
+                      </span>
+                      {previewSrc && (
+                        <img
+                          src={previewSrc}
+                          alt={`Arena ${district.name}`}
+                          className="h-10 w-20 rounded border border-lead object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={draftVal}
+                        onChange={(e) =>
+                          setBackdropDrafts((prev) => ({
+                            ...prev,
+                            [district.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="/uploads/arenas/... (deixe vazio para fallback padrão)"
+                        className="min-w-[200px] flex-1 rounded-lg border border-lead bg-obsidian px-3 py-1.5 font-sans text-xs text-parchment focus:border-gold-antique focus:outline-none"
+                      />
+                      <label className="inline-flex items-center gap-1 rounded-lg border border-gold-antique/60 bg-gold-antique/15 px-2.5 py-1.5 font-serif text-[11px] font-bold uppercase tracking-wider text-gold-bright cursor-pointer hover:bg-gold-antique/25">
+                        {uploadingId === district.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        Subir
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="sr-only"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            setUploadingId(district.id);
+                            try {
+                              const url = await uploadGmImage(f, 'arenas');
+                              setBackdropDrafts((prev) => ({ ...prev, [district.id]: url }));
+                              await updateLocationMutation.mutateAsync({
+                                id: district.id,
+                                payload: { arenaBackdropUrl: url },
+                              });
+                            } finally {
+                              setUploadingId(null);
+                            }
+                          }}
+                        />
+                      </label>
+                      <Button
+                        variant="gold"
+                        size="sm"
+                        disabled={updateLocationMutation.isPending}
+                        onClick={() =>
+                          updateLocationMutation.mutate({
+                            id: district.id,
+                            payload: { arenaBackdropUrl: draftVal.trim() || null },
+                          })
+                        }
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        Salvar
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Moradores agrupados por espécie */}
               <div className="space-y-2.5 pt-2 border-t border-lead">
