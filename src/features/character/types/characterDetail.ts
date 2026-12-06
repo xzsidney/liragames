@@ -329,6 +329,7 @@ export interface ActiveMissionTimelineStep {
   pool?: string;
   status: 'COMPLETED' | 'IN_PROGRESS' | 'LOCKED' | 'FROZEN_SUN';
   passed?: boolean;
+  difficulty?: number;
   rolls?: number[];
   successes?: number;
   narrative?: string;

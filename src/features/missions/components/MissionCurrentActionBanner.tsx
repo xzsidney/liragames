@@ -115,13 +115,14 @@ export function MissionCurrentActionBanner({
               <span className="inline-flex items-center gap-1 rounded-md border border-lead bg-charcoal/85 px-2 py-1 font-mono text-[10.5px] text-gold-antique">
                 <Dices className="h-3.5 w-3.5" aria-hidden="true" />
                 {step.pool}
+                {typeof step.difficulty === 'number' && ` · Dif. ${step.difficulty}`}
               </span>
             )}
 
             {Array.isArray(step.rolls) && step.rolls.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {step.rolls.map((die, idx) => {
-                  const tone = getD10ChipTone(die);
+                  const tone = getD10ChipTone(die, step.difficulty ?? 6);
                   return (
                     <span
                       key={`${step.order}-die-${idx}`}

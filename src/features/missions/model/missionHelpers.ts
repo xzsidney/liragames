@@ -219,9 +219,9 @@ export function splitMissionsByLocation(
   };
 }
 
-export function getD10ChipTone(roll: number): 'crit' | 'success' | 'botch' | 'fail' {
+export function getD10ChipTone(roll: number, difficulty = 6): 'crit' | 'success' | 'botch' | 'fail' {
   if (roll === 10) return 'crit';
-  if (roll >= 6) return 'success';
+  if (roll >= difficulty) return 'success';
   if (roll === 1) return 'botch';
   return 'fail';
 }
