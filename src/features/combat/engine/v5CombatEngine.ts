@@ -113,6 +113,11 @@ function getStat(map: Record<string, number>, key: string, fallback = 0): number
   return fallback;
 }
 
+export function computeVampireLevel(generation?: number | null): number {
+  const gen = Number(generation || 13);
+  return Math.max(1, 14 - gen);
+}
+
 export function computeBaseSpeed(attributes: Record<string, number>): number {
   const destreza = getStat(attributes, 'destreza', 2);
   const raciocinio = getStat(attributes, 'raciocinio', 2);
@@ -158,12 +163,14 @@ export function createPlayerCombatUnit(
     .filter((s) => s.id !== BASIC_ATTACK_SKILL.id)
     .slice(0, 3);
 
+  const playerLevel = computeVampireLevel(player.generation);
+
   return {
     id: player.id,
     name: player.name,
-    epithet: `${player.clan} · ${player.generation}ª Ger.`,
+    epithet: `${player.clan} · Nv.${playerLevel} (${player.generation}ª Ger.)`,
     clan: player.clan || 'Brujah',
-    level: 1,
+    level: playerLevel,
     faction: 'player',
     spriteUrl: getClanSpriteUrl(player.clan),
     attributes: player.attributes,
@@ -409,7 +416,9 @@ export function getDefenseDicePool(unit: CombatUnit): number {
   const raciocinio = getStat(unit.attributes, 'raciocinio', 2);
   const briga = getStat(unit.skills, 'briga', 1);
 
-  return Math.max(2, Math.max(destreza + atletismo, raciocinio + briga));
+  const raw = Math.max(destreza + atletismo, raciocinio + briga);
+  // Defesa passiva na Arena usa metade da parada (mín. 1d10) para evitar esquivas constantes
+  return Math.max(1, Math.floor(raw / 2));
 }
 
 export function computeSkillDamage(

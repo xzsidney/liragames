@@ -34,7 +34,6 @@ import {
   computeSkillDamage,
   createEnemyCombatUnit,
   createPlayerCombatUnit,
-  getDefenseDicePool,
   getSkillDicePool,
   getStatusLabel,
   performRouseCheck,
@@ -67,7 +66,7 @@ interface LastRollShowcase {
   skillName: string;
   discipline: string;
   attackRoll: V5RollResult;
-  defenseRoll?: V5RollResult;
+  targetDifficulty?: number;
   rouseResult?: RouseCheckResult;
   damageLabel: string;
 }
@@ -458,9 +457,6 @@ export function ArenaView({
           actor.cooldowns[skill.id] = skill.cooldownTurns;
         }
 
-        const pool = getSkillDicePool(actor, skill);
-        const attackRoll = rollV5DicePool(pool, actor.hunger, 1, useWpReroll);
-
         let targets: CombatUnit[] = [];
         if (skill.targetType === 'SELF' || skill.targetType === 'ALL_ALLIES') {
           targets = [actor];
@@ -471,7 +467,13 @@ export function ArenaView({
           if (single) targets = [single];
         }
 
-        let defenseRollSample: V5RollResult | undefined;
+        const targetDifficulty =
+          targets.length > 0 && skill.targetType !== 'SELF' && skill.targetType !== 'ALL_ALLIES'
+            ? Math.max(1, targets[0].level)
+            : 1;
+
+        const pool = getSkillDicePool(actor, skill);
+        const attackRoll = rollV5DicePool(pool, actor.hunger, targetDifficulty, useWpReroll);
         let damageLabel = 'Efeito Tático';
 
         if (skill.targetType === 'SELF' || skill.targetType === 'ALL_ALLIES') {
@@ -500,11 +502,10 @@ export function ArenaView({
           );
         } else {
           for (const tgt of targets) {
-            const defPool = getDefenseDicePool(tgt);
-            const defRoll = rollV5DicePool(defPool, tgt.hunger, 1, false);
-            if (!defenseRollSample) defenseRollSample = defRoll;
+            const difficulty = Math.max(1, tgt.level);
+            const hit = attackRoll.totalSuccesses >= difficulty;
+            const netSuccesses = hit ? 1 + (attackRoll.totalSuccesses - difficulty) : 0;
 
-            const netSuccesses = attackRoll.totalSuccesses - defRoll.totalSuccesses;
             if (netSuccesses > 0) {
               const rawDmg = computeSkillDamage(actor, skill, netSuccesses);
               const isFixedOne = skill.damageFormula === 'FIXED_1';
@@ -519,10 +520,10 @@ export function ArenaView({
                       : 'superficial';
                 addFloatingText(
                   tgt.id,
-                  `-${dmgRes.applied} ${skill.damageType === 'AGGRAVATED' ? 'AGRAV' : skill.damageType === 'WILLPOWER' ? 'FdV' : 'SUP'}`,
+                  `-${dmgRes.applied} ${skill.damageType === 'AGGRAVATED' ? 'AGRAV' : skill.damageType === 'WILLPOWER' ? 'FdV' : 'HP'}`,
                   tone,
                 );
-                damageLabel = `${dmgRes.applied} ${skill.damageType}`;
+                damageLabel = `${dmgRes.applied} dano`;
               }
 
               if (skill.atbShift < 0) {
@@ -547,7 +548,7 @@ export function ArenaView({
               appendLog(
                 actor.name,
                 skill.name,
-                `Acertou ${tgt.name} (${attackRoll.totalSuccesses} vs ${defRoll.totalSuccesses}) → ${damageLabel}.`,
+                `Acertou ${tgt.name} (${attackRoll.totalSuccesses} suc. / Dif.${difficulty}) → ${damageLabel}.`,
                 skill.damageType === 'AGGRAVATED'
                   ? 'aggravated'
                   : attackRoll.isMessyCritical
@@ -555,12 +556,12 @@ export function ArenaView({
                     : 'normal',
               );
             } else {
-              addFloatingText(tgt.id, 'ESQUIVOU', 'miss');
-              damageLabel = 'Esquivado';
+              addFloatingText(tgt.id, 'ERROU', 'miss');
+              damageLabel = 'Errou';
               appendLog(
                 actor.name,
                 skill.name,
-                `${tgt.name} esquivou (${attackRoll.totalSuccesses} vs ${defRoll.totalSuccesses}).`,
+                `Errou ${tgt.name} (${attackRoll.totalSuccesses} suc. / Dif.${difficulty}).`,
                 attackRoll.isBestialFailure ? 'bestial' : 'normal',
               );
             }
@@ -580,7 +581,10 @@ export function ArenaView({
           skillName: skill.name,
           discipline: skill.disciplineSlug || 'Básica',
           attackRoll,
-          defenseRoll: defenseRollSample,
+          targetDifficulty:
+            skill.targetType === 'SELF' || skill.targetType === 'ALL_ALLIES'
+              ? undefined
+              : targetDifficulty,
           rouseResult,
           damageLabel,
         });
@@ -869,7 +873,10 @@ export function ArenaView({
           >
             <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-gold-bright">
               <span className="truncate">{lastRoll.actorName} · {lastRoll.skillName}</span>
-              <span className="font-mono">{lastRoll.attackRoll.totalSuccesses} suc.</span>
+              <span className="font-mono shrink-0">
+                {lastRoll.attackRoll.totalSuccesses} suc.
+                {lastRoll.targetDifficulty ? ` / Dif.${lastRoll.targetDifficulty}` : ''}
+              </span>
             </div>
             <div className="mt-1 flex flex-wrap gap-1">
               {lastRoll.attackRoll.dice.map((d, i) => (
