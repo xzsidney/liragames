@@ -166,7 +166,7 @@ export default function GmStudioPage() {
           {/* Navegação por Abas */}
           <nav
             aria-label="Módulos do Admin"
-            className="flex flex-wrap gap-2 rounded-xl border border-lead bg-charcoal p-2"
+            className="flex flex-nowrap items-center gap-2 overflow-x-auto rounded-xl border border-lead bg-charcoal p-2"
           >
             {TABS.map((tab) => {
               const Icon = tab.icon;
@@ -175,15 +175,16 @@ export default function GmStudioPage() {
                 <button
                   key={tab.key}
                   type="button"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleTabChange(tab.key)}
                   className={cn(
-                    'inline-flex items-center gap-2 rounded-lg px-4 py-2.5 font-serif text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer',
+                    'inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-lg px-3.5 py-2.5 font-serif text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer',
                     isActive
                       ? 'bg-blood text-white border border-red-400/50'
                       : 'bg-obsidian text-parchment-warm border border-lead hover:border-gold-antique/70 hover:text-gold-bright',
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {tab.label}
                 </button>
               );

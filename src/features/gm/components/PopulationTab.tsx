@@ -1,5 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Columns, Eye, LayoutGrid, Loader2, MapPin, Plus, RotateCcw, Search } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns,
+  Eye,
+  LayoutGrid,
+  Loader2,
+  MapPin,
+  Plus,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
 import {
   SCHEDULE_OPTIONS,
   SPECIES_LIST,
@@ -32,7 +43,7 @@ export interface PopulationTabProps {
   onOpenCreate: (defaultDistrictId?: string) => void;
 }
 
-const PAGE_STEP = 60;
+const PAGE_SIZE = 15;
 
 export function PopulationTab({
   items,
@@ -51,7 +62,7 @@ export function PopulationTab({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [scheduleFilter, setScheduleFilter] = useState<string>('ALL');
   const [columns, setColumns] = useState<1 | 2>(1);
-  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_STEP);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const hierarchy = useMemo(() => buildLocationHierarchy(locations), [locations]);
 
@@ -100,12 +111,17 @@ export function PopulationTab({
     hierarchy,
   ]);
 
-  const visibleItems = filteredItems.slice(0, visibleLimit);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredItems.slice(start, start + PAGE_SIZE);
+  }, [filteredItems, safePage]);
 
   const handleZoneChange = (nextZone: string) => {
     setZoneId(nextZone);
     setDistrictId('ALL');
-    setVisibleLimit(PAGE_STEP);
+    setCurrentPage(1);
   };
 
   const handleResetFilters = () => {
@@ -116,7 +132,7 @@ export function PopulationTab({
     setNpcTypeFilter('ALL');
     setStatusFilter('ALL');
     setScheduleFilter('ALL');
-    setVisibleLimit(PAGE_STEP);
+    setCurrentPage(1);
   };
 
   const totalCount =
@@ -152,7 +168,7 @@ export function PopulationTab({
             type="button"
             onClick={() => {
               onSpeciesFilterChange('ALL');
-              setVisibleLimit(PAGE_STEP);
+              setCurrentPage(1);
             }}
             className={cn(
               'rounded-xl border px-3.5 py-2 font-sans text-xs font-bold transition-colors cursor-pointer',
@@ -172,7 +188,7 @@ export function PopulationTab({
                 type="button"
                 onClick={() => {
                   onSpeciesFilterChange(sp);
-                  setVisibleLimit(PAGE_STEP);
+                  setCurrentPage(1);
                 }}
                 className={cn(
                   'rounded-xl border px-3.5 py-2 font-sans text-xs font-bold transition-colors cursor-pointer',
@@ -195,7 +211,7 @@ export function PopulationTab({
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              setVisibleLimit(PAGE_STEP);
+              setCurrentPage(1);
             }}
             leftIcon={<Search className="h-4 w-4" />}
           />
@@ -234,7 +250,7 @@ export function PopulationTab({
               value={districtId}
               onChange={(e) => {
                 setDistrictId(e.target.value);
-                setVisibleLimit(PAGE_STEP);
+                setCurrentPage(1);
               }}
               className="w-full rounded-xl border border-lead bg-obsidian px-4 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
             >
@@ -259,7 +275,10 @@ export function PopulationTab({
                 id="gm-pop-type"
                 aria-label="Filtrar NPC ou Jogador"
                 value={npcTypeFilter}
-                onChange={(e) => setNpcTypeFilter(e.target.value as 'ALL' | 'NPC' | 'PLAYER')}
+                onChange={(e) => {
+                  setNpcTypeFilter(e.target.value as 'ALL' | 'NPC' | 'PLAYER');
+                  setCurrentPage(1);
+                }}
                 className="rounded-xl border border-lead bg-obsidian px-2 py-3 font-sans text-xs text-parchment focus:border-gold-antique focus:outline-none"
               >
                 <option value="ALL">Todos</option>
@@ -270,7 +289,10 @@ export function PopulationTab({
               <select
                 aria-label="Filtrar status"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="rounded-xl border border-lead bg-obsidian px-2 py-3 font-sans text-xs text-parchment focus:border-gold-antique focus:outline-none"
               >
                 <option value="ALL">Status</option>
@@ -284,7 +306,10 @@ export function PopulationTab({
               <select
                 aria-label="Filtrar turno"
                 value={scheduleFilter}
-                onChange={(e) => setScheduleFilter(e.target.value)}
+                onChange={(e) => {
+                  setScheduleFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="rounded-xl border border-lead bg-obsidian px-2 py-3 font-sans text-xs text-parchment focus:border-gold-antique focus:outline-none"
               >
                 <option value="ALL">Turno</option>
@@ -301,7 +326,7 @@ export function PopulationTab({
         {/* Rodapé de status + layout */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-lead">
           <p className="gm-readable text-sm font-semibold text-gold-bright" aria-live="polite">
-            Mostrando {visibleItems.length} de {filteredItems.length} habitantes filtrados
+            Página {safePage} de {totalPages} — Total: {filteredItems.length} habitantes
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -422,24 +447,31 @@ export function PopulationTab({
             })}
           </div>
 
-          {filteredItems.length > visibleItems.length && (
-            <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <Card variant="gold" className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <p className="gm-readable text-sm text-parchment-warm">
+              Página {safePage} de {totalPages} — Total: {filteredItems.length}
+            </p>
+            <div className="flex items-center gap-2">
               <Button
                 variant="outline"
-                size="md"
-                onClick={() => setVisibleLimit((prev) => prev + PAGE_STEP)}
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
               >
-                Carregar mais (+{Math.min(PAGE_STEP, filteredItems.length - visibleItems.length)})
+                <ChevronLeft className="h-4 w-4" />
+                Anterior
               </Button>
               <Button
-                variant="gold"
-                size="md"
-                onClick={() => setVisibleLimit(filteredItems.length)}
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
               >
-                Mostrar Todos ({filteredItems.length})
+                Próxima
+                <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
-          )}
+          </Card>
         </>
       )}
     </div>

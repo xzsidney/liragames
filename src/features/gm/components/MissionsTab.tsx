@@ -1,5 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Edit3, Loader2, MapPin, Plus, Radar, Save, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Edit3,
+  Loader2,
+  MapPin,
+  Plus,
+  Radar,
+  RotateCcw,
+  Save,
+  Search,
+  Swords,
+  Trash2,
+} from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
   useCreateGmMissionMutation,
@@ -23,6 +37,7 @@ import type {
   UnifiedPopulationItem,
 } from '@/features/gm/types/gmTypes';
 import { buildLocationHierarchy } from '@/features/gm/utils/gmHelpers';
+import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -34,7 +49,18 @@ export interface MissionsTabProps {
   populationItems?: UnifiedPopulationItem[];
 }
 
+type MissionViewMode = 'list' | 'create' | 'edit';
+type MissionEditSection = 'general' | 'stages';
+type CombatFilter = 'ALL' | 'YES' | 'NO';
+
 const MISSION_CATEGORIES = ['OPERATION', 'HUNT', 'INVESTIGATION', 'SOCIAL', 'SABOTAGE'];
+const PAGE_SIZE = 15;
+
+function missionHasCombat(mission: GmMissionIdle): boolean {
+  return (mission.Actions ?? []).some(
+    (act) => act.triggerCombatOn && act.triggerCombatOn !== 'NONE',
+  );
+}
 
 export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
   const missionsQuery = useGmMissionsQuery();
@@ -52,7 +78,19 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
 
   const hierarchy = useMemo(() => buildLocationHierarchy(locations), [locations]);
 
-  const [selectedMissionId, setSelectedMissionId] = useState<string | 'NEW'>('NEW');
+  // Navegação de Modo (Consultar / Criar / Alterar)
+  const [mode, setMode] = useState<MissionViewMode>('list');
+  const [editSection, setEditSection] = useState<MissionEditSection>('general');
+
+  // Filtros & Paginação (Modo Consultar)
+  const [search, setSearch] = useState('');
+  const [locationFilter, setLocationFilter] = useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [combatFilter, setCombatFilter] = useState<CombatFilter>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Estado do Formulário da Missão
+  const [selectedMissionId, setSelectedMissionId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [locationId, setLocationId] = useState('');
@@ -86,9 +124,65 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
 
   const missions = missionsQuery.data ?? [];
   const selectedMission =
-    selectedMissionId !== 'NEW'
-      ? missions.find((m) => m.id === selectedMissionId) ?? null
-      : null;
+    selectedMissionId ? missions.find((m) => m.id === selectedMissionId) ?? null : null;
+
+  const filteredMissions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return missions.filter((m) => {
+      if (categoryFilter !== 'ALL' && m.category !== categoryFilter) return false;
+      if (locationFilter === 'GLOBAL' && m.locationId) return false;
+      if (locationFilter !== 'ALL' && locationFilter !== 'GLOBAL' && m.locationId !== locationFilter) {
+        return false;
+      }
+      const hasCombat = missionHasCombat(m);
+      if (combatFilter === 'YES' && !hasCombat) return false;
+      if (combatFilter === 'NO' && hasCombat) return false;
+      if (q) {
+        const districtLabel = m.locationId
+          ? hierarchy.getDistrictLabel(m.locationId).toLowerCase()
+          : 'global';
+        const hay = `${m.title} ${m.description} ${m.category} ${districtLabel}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [missions, search, locationFilter, categoryFilter, combatFilter, hierarchy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredMissions.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedMissions = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredMissions.slice(start, start + PAGE_SIZE);
+  }, [filteredMissions, safePage]);
+
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    locationFilter !== 'ALL' ||
+    categoryFilter !== 'ALL' ||
+    combatFilter !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setLocationFilter('ALL');
+    setCategoryFilter('ALL');
+    setCombatFilter('ALL');
+    setCurrentPage(1);
+  };
+
+  const resetActionForm = (nextOrder = 1) => {
+    setEditingActionId(null);
+    setActionName('');
+    setActionOrder(nextOrder);
+    setActionDifficulty(6);
+    setActionAttr('');
+    setActionSkill('');
+    setActionDesc('');
+    setActionSuccess('');
+    setActionFailure('');
+    setActionTriggerCombatOn('NONE');
+    setActionEnemies([]);
+    setActionBackdropUrl('');
+  };
 
   const loadMissionIntoForm = (mission: GmMissionIdle) => {
     setSelectedMissionId(mission.id);
@@ -114,7 +208,7 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
   };
 
   const resetMissionForm = () => {
-    setSelectedMissionId('NEW');
+    setSelectedMissionId(null);
     setTitle('');
     setDescription('');
     setLocationId('');
@@ -126,22 +220,24 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
     setRewardMoney(500);
     setPenaltyHunger(1);
     setPenaltyHealth(1);
+    resetActionForm(1);
     setFeedback(null);
   };
 
-  const resetActionForm = (nextOrder = 1) => {
-    setEditingActionId(null);
-    setActionName('');
-    setActionOrder(nextOrder);
-    setActionDifficulty(6);
-    setActionAttr('');
-    setActionSkill('');
-    setActionDesc('');
-    setActionSuccess('');
-    setActionFailure('');
-    setActionTriggerCombatOn('NONE');
-    setActionEnemies([]);
-    setActionBackdropUrl('');
+  const openCreateMode = () => {
+    resetMissionForm();
+    setMode('create');
+  };
+
+  const openEditMode = (mission: GmMissionIdle) => {
+    loadMissionIntoForm(mission);
+    setEditSection('general');
+    setMode('edit');
+  };
+
+  const backToList = () => {
+    setMode('list');
+    setFeedback(null);
   };
 
   const loadActionIntoForm = (act: GmMissionIdleAction) => {
@@ -182,13 +278,15 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
     };
 
     setFeedback(null);
-    if (selectedMissionId === 'NEW') {
+    if (mode === 'create' || !selectedMissionId) {
       createMissionMutation.mutate(payload, {
         onSuccess: (created) => {
           loadMissionIntoForm(created);
+          setEditSection('stages');
+          setMode('edit');
           setFeedback({
             variant: 'success',
-            message: `Missão "${created.title}" criada! Agora adicione as etapas abaixo.`,
+            message: `Missão "${created.title}" criada! Agora adicione as etapas e combates abaixo.`,
           });
         },
         onError: (err) => {
@@ -222,7 +320,10 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
   const handleDeleteMission = (id: string) => {
     deleteMissionMutation.mutate(id, {
       onSuccess: () => {
-        if (selectedMissionId === id) resetMissionForm();
+        if (selectedMissionId === id) {
+          resetMissionForm();
+          setMode('list');
+        }
         setFeedback({ variant: 'success', message: 'Missão removida.' });
       },
       onError: (err) => {
@@ -300,22 +401,572 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
     return list.sort((a, b) => a.stepOrder - b.stepOrder);
   }, [selectedMission]);
 
+  const renderMissionForm = (submitLabel: string) => (
+    <form onSubmit={handleSaveMission} className="space-y-4">
+      <Input
+        label="Título da Missão"
+        placeholder="Ex: Infiltração no Porto Seco do Belenzinho"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        required
+      />
+
+      <div className="space-y-1.5">
+        <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+          Descrição Operacional
+        </label>
+        <textarea
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          required
+          className="w-full rounded-xl border border-lead bg-obsidian px-4 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+            Bairro Vinculado
+          </label>
+          <select
+            value={locationId}
+            onChange={(e) => setLocationId(e.target.value)}
+            className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+          >
+            <option value="">Global (Qualquer Bairro)</option>
+            {hierarchy.districts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {hierarchy.getDistrictLabel(d.id)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+            Categoria
+          </label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+          >
+            {MISSION_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Input
+          label="Duração (min)"
+          type="number"
+          min={1}
+          value={String(durationMinutes)}
+          onChange={(e) => setDurationMinutes(Number(e.target.value))}
+        />
+        <Input
+          label="Dificuldade Base"
+          type="number"
+          min={1}
+          max={10}
+          value={String(baseDifficulty)}
+          onChange={(e) => setBaseDifficulty(Number(e.target.value))}
+        />
+        <Input
+          label="Máx. Conclusões"
+          type="number"
+          min={1}
+          placeholder="Ilimitado"
+          value={maxCompletions}
+          onChange={(e) => setMaxCompletions(e.target.value)}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Input
+          label="Recompensa XP"
+          type="number"
+          min={0}
+          value={String(rewardXp)}
+          onChange={(e) => setRewardXp(Number(e.target.value))}
+        />
+        <Input
+          label="Recompensa R$"
+          type="number"
+          min={0}
+          value={String(rewardMoney)}
+          onChange={(e) => setRewardMoney(Number(e.target.value))}
+        />
+        <Input
+          label="Penal. Fome"
+          type="number"
+          min={0}
+          value={String(penaltyHunger)}
+          onChange={(e) => setPenaltyHunger(Number(e.target.value))}
+        />
+        <Input
+          label="Penal. Dano HP"
+          type="number"
+          min={0}
+          value={String(penaltyHealth)}
+          onChange={(e) => setPenaltyHealth(Number(e.target.value))}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 pt-2">
+        <Button
+          type="submit"
+          variant="blood"
+          size="md"
+          disabled={createMissionMutation.isPending || updateMissionMutation.isPending}
+        >
+          <Save className="h-4 w-4" />
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+
+  // ==================== MODO 2: CRIAR ====================
+  if (mode === 'create') {
+    return (
+      <div className="space-y-6">
+        <Card variant="gold" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <Button variant="outline" size="sm" onClick={backToList}>
+              <ArrowLeft className="h-4 w-4" />
+              Voltar para Consulta
+            </Button>
+            <h2 className="pt-2 font-decorative text-xl font-bold text-gold-bright flex items-center gap-2">
+              <Radar className="h-5 w-5" />
+              Cadastrar Nova Missão AFK
+            </h2>
+            <p className="gm-readable text-sm text-parchment-warm">
+              Defina os dados gerais, bairro, recompensas e penalidades. Após salvar, você poderá
+              configurar as etapas e combates da missão.
+            </p>
+          </div>
+        </Card>
+
+        {feedback && (
+          <AlertBanner variant={feedback.variant} onDismiss={() => setFeedback(null)}>
+            {feedback.message}
+          </AlertBanner>
+        )}
+
+        <Card variant="gold" className="p-6 max-w-4xl">
+          {renderMissionForm('Criar Missão & Avançar para Etapas')}
+        </Card>
+      </div>
+    );
+  }
+
+  // ==================== MODO 3: ALTERAR ====================
+  if (mode === 'edit' && selectedMission) {
+    return (
+      <div className="space-y-6">
+        <Card variant="gold" className="p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button variant="outline" size="sm" onClick={backToList}>
+              <ArrowLeft className="h-4 w-4" />
+              Voltar para Consulta
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDeleteMission(selectedMission.id)}
+              disabled={deleteMissionMutation.isPending}
+            >
+              <Trash2 className="h-4 w-4 text-red-400" />
+              Excluir Missão
+            </Button>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-decorative text-xl font-bold text-gold-bright">
+                {selectedMission.title}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Badge variant="gold">{selectedMission.category}</Badge>
+                <Badge variant="muted">{selectedMission.durationMinutes} min</Badge>
+                <Badge variant="active">{sortedActions.length} etapas</Badge>
+                {selectedMission.locationId && (
+                  <Badge variant="muted">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {hierarchy.getDistrictLabel(selectedMission.locationId)}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Sub-abas da Edição */}
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-lead">
+            <button
+              type="button"
+              onClick={() => setEditSection('general')}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-serif text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer',
+                editSection === 'general'
+                  ? 'border-gold-bright bg-gold-antique/25 text-gold-bright'
+                  : 'border-lead bg-obsidian text-parchment-warm hover:border-gold-antique/60',
+              )}
+            >
+              <Radar className="h-4 w-4" />
+              Dados Gerais & Recompensas
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditSection('stages')}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-serif text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer',
+                editSection === 'stages'
+                  ? 'border-gold-bright bg-gold-antique/25 text-gold-bright'
+                  : 'border-lead bg-obsidian text-parchment-warm hover:border-gold-antique/60',
+              )}
+            >
+              <Swords className="h-4 w-4" />
+              Etapas & Combate Arena ({sortedActions.length})
+            </button>
+          </div>
+        </Card>
+
+        {feedback && (
+          <AlertBanner variant={feedback.variant} onDismiss={() => setFeedback(null)}>
+            {feedback.message}
+          </AlertBanner>
+        )}
+
+        {editSection === 'general' ? (
+          <Card variant="gold" className="p-6 max-w-4xl">
+            <h3 className="font-decorative text-lg font-bold text-gold-bright mb-4">
+              Dados Gerais & Recompensas
+            </h3>
+            {renderMissionForm('Salvar Alterações')}
+          </Card>
+        ) : (
+          <Card variant="gold" className="p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-decorative text-lg font-bold text-gold-bright">
+                Etapas da Missão ({sortedActions.length})
+              </h3>
+              {editingActionId && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => resetActionForm(sortedActions.length + 1)}
+                >
+                  Cancelar Edição de Etapa
+                </Button>
+              )}
+            </div>
+
+            {sortedActions.length === 0 ? (
+              <div className="rounded-xl border border-lead bg-obsidian p-5 text-sm gm-readable text-parchment-warm">
+                Nenhuma etapa cadastrada ainda. Use o formulário abaixo para adicionar a primeira
+                etapa desta missão.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {sortedActions.map((act) => (
+                  <div
+                    key={act.id}
+                    className="rounded-xl border border-lead bg-obsidian p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="gold">Etapa {act.stepOrder}</Badge>
+                        <span className="gm-readable font-serif font-bold text-parchment">
+                          {act.name}
+                        </span>
+                        <Badge variant="muted">Dif {act.difficulty}</Badge>
+                        {(act.attributeReq || act.skillReq) && (
+                          <Badge variant="active">
+                            {[act.attributeReq, act.skillReq].filter(Boolean).join(' + ')}
+                          </Badge>
+                        )}
+                        {act.triggerCombatOn && act.triggerCombatOn !== 'NONE' && (
+                          <Badge variant="blood">
+                            Combate ({act.triggerCombatOn}) ·{' '}
+                            {Array.isArray(act.combatEnemiesJson) ? act.combatEnemiesJson.length : 0}{' '}
+                            inimigo(s)
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => loadActionIntoForm(act)}
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Editar
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => deleteActionMutation.mutate(act.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                          Excluir
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="gm-readable text-sm text-parchment-warm">{act.description}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Formulário de Nova / Editar Etapa */}
+            <form
+              onSubmit={handleSaveAction}
+              className="rounded-xl border border-gold-antique/45 bg-obsidian/90 p-5 space-y-4"
+            >
+              <h4 className="font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                {editingActionId ? 'Editar Etapa Selecionada' : 'Adicionar Nova Etapa'}
+              </h4>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Input
+                  label="Ordem"
+                  type="number"
+                  min={1}
+                  value={String(actionOrder)}
+                  onChange={(e) => setActionOrder(Number(e.target.value))}
+                />
+                <Input
+                  label="Nome da Etapa"
+                  placeholder="Ex: Subornar Vigia Noturno"
+                  value={actionName}
+                  onChange={(e) => setActionName(e.target.value)}
+                  containerClassName="sm:col-span-2"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                    Atributo
+                  </label>
+                  <select
+                    value={actionAttr}
+                    onChange={(e) => setActionAttr(e.target.value)}
+                    className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 font-sans text-sm text-parchment"
+                  >
+                    <option value="">Nenhum</option>
+                    {(attrsQuery.data ?? []).map((a) => (
+                      <option key={a.id} value={a.name}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                    Perícia
+                  </label>
+                  <select
+                    value={actionSkill}
+                    onChange={(e) => setActionSkill(e.target.value)}
+                    className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 font-sans text-sm text-parchment"
+                  >
+                    <option value="">Nenhuma</option>
+                    {(skillsQuery.data ?? []).map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <Input
+                  label="Sucessos / Dif."
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={String(actionDifficulty)}
+                  onChange={(e) => setActionDifficulty(Number(e.target.value))}
+                />
+              </div>
+
+              <Input
+                label="Descrição do Desafio"
+                value={actionDesc}
+                onChange={(e) => setActionDesc(e.target.value)}
+                required
+              />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input
+                  label="Texto de Sucesso"
+                  value={actionSuccess}
+                  onChange={(e) => setActionSuccess(e.target.value)}
+                  required
+                />
+                <Input
+                  label="Texto de Falha"
+                  value={actionFailure}
+                  onChange={(e) => setActionFailure(e.target.value)}
+                  required
+                />
+              </div>
+
+              <CombatEncounterEditor
+                triggerCombatOn={actionTriggerCombatOn}
+                onTriggerCombatOnChange={setActionTriggerCombatOn}
+                enemies={actionEnemies}
+                onEnemiesChange={setActionEnemies}
+                arenaBackdropUrl={actionBackdropUrl}
+                onArenaBackdropUrlChange={setActionBackdropUrl}
+                populationItems={resolvedPopulation}
+                locations={locations}
+              />
+
+              <Button
+                type="submit"
+                variant="gold"
+                size="md"
+                disabled={createActionMutation.isPending || updateActionMutation.isPending}
+              >
+                <Plus className="h-4 w-4" />
+                {editingActionId ? 'Salvar Etapa' : 'Adicionar Etapa'}
+              </Button>
+            </form>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== MODO 1: CONSULTAR (LISTA PAGINADA) ====================
   return (
     <div className="space-y-6">
-      <Card variant="gold" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="font-decorative text-xl font-bold text-gold-bright">
-            Criador de Missões & Incursões AFK ({missions.length})
-          </h2>
-          <p className="mt-1 gm-readable text-sm text-parchment-warm">
-            Crie operações ligadas aos bairros de Nocturna com etapas roladas por atributos e
-            perícias.
-          </p>
+      <Card variant="gold" className="p-5 space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-decorative text-xl font-bold text-gold-bright">
+              Missões & Incursões AFK ({missions.length})
+            </h2>
+            <p className="mt-1 gm-readable text-sm text-parchment-warm">
+              Consulte, filtre e gerencie operações ligadas aos bairros de Nocturna.
+            </p>
+          </div>
+          <Button variant="blood" size="md" onClick={openCreateMode}>
+            <Plus className="h-4 w-4" />
+            Nova Missão AFK
+          </Button>
         </div>
-        <Button variant="blood" size="md" onClick={resetMissionForm}>
-          <Plus className="h-4 w-4" />
-          Nova Missão AFK
-        </Button>
+
+        {/* Barra de Busca & Filtros */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+          <Input
+            label="Buscar Missão"
+            placeholder="Título, bairro ou descrição..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+            leftIcon={<Search className="h-4 w-4" />}
+          />
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="gm-mission-filter-location"
+              className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm"
+            >
+              Bairro
+            </label>
+            <select
+              id="gm-mission-filter-location"
+              value={locationFilter}
+              onChange={(e) => {
+                setLocationFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+            >
+              <option value="ALL">Todos os Bairros</option>
+              <option value="GLOBAL">Global (Qualquer Bairro)</option>
+              {hierarchy.districts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {hierarchy.getDistrictLabel(d.id)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="gm-mission-filter-category"
+              className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm"
+            >
+              Categoria
+            </label>
+            <select
+              id="gm-mission-filter-category"
+              value={categoryFilter}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+            >
+              <option value="ALL">Todas as Categorias</option>
+              {MISSION_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="gm-mission-filter-combat"
+              className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm"
+            >
+              Com Combate
+            </label>
+            <select
+              id="gm-mission-filter-combat"
+              value={combatFilter}
+              onChange={(e) => {
+                setCombatFilter(e.target.value as CombatFilter);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+            >
+              <option value="ALL">Todos</option>
+              <option value="YES">Sim (Com Combate)</option>
+              <option value="NO">Não (Sem Combate)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Status da Paginação e Limpar Filtros */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-lead">
+          <p className="gm-readable text-sm font-semibold text-gold-bright" aria-live="polite">
+            Página {safePage} de {totalPages} — Total: {filteredMissions.length}
+            {hasActiveFilters ? ` (de ${missions.length} cadastradas)` : ''}
+          </p>
+
+          {hasActiveFilters && (
+            <Button variant="outline" size="sm" onClick={handleResetFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Limpar Filtros
+            </Button>
+          )}
+        </div>
       </Card>
 
       {feedback && (
@@ -324,392 +975,147 @@ export function MissionsTab({ locations, populationItems }: MissionsTabProps) {
         </AlertBanner>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Lista de Missões */}
-        <div className="lg:col-span-5 space-y-3">
-          {missionsQuery.isLoading ? (
-            <Card className="p-6 flex items-center gap-3">
-              <Loader2 className="h-5 w-5 animate-spin text-gold-bright" />
-              <span className="text-sm text-parchment-warm">Carregando missões...</span>
-            </Card>
-          ) : missions.length === 0 ? (
-            <Card className="p-6 text-sm text-parchment-muted">
-              Nenhuma missão AFK criada ainda.
-            </Card>
-          ) : (
-            missions.map((m) => {
-              const active = m.id === selectedMissionId;
-              return (
-                <Card
-                  key={m.id}
-                  variant={active ? 'accent' : 'gold'}
-                  className="p-4 space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      <Badge variant="gold">{m.category}</Badge>
-                      <Badge variant="muted">{m.durationMinutes} min</Badge>
-                      <Badge variant="active">{m.Actions?.length ?? 0} etapas</Badge>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDeleteMission(m.id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-red-400" />
-                    </Button>
-                  </div>
-
-                  <h3 className="font-serif text-base font-bold text-parchment">{m.title}</h3>
-                  <p className="gm-readable text-xs text-parchment-warm line-clamp-2">
-                    {m.description}
-                  </p>
-                  {m.locationId && (
-                    <p className="text-xs text-gold-bright flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5" />
-                      {hierarchy.getDistrictLabel(m.locationId)}
-                    </p>
-                  )}
-
-                  <Button
-                    variant={active ? 'gold' : 'outline'}
-                    size="sm"
-                    onClick={() => loadMissionIntoForm(m)}
-                    className="w-full"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    {active ? 'Editando esta Missão' : 'Editar Missão & Etapas'}
-                  </Button>
-                </Card>
-              );
-            })
+      {missionsQuery.isLoading ? (
+        <Card className="p-8 flex items-center justify-center gap-3">
+          <Loader2 className="h-5 w-5 animate-spin text-gold-bright" />
+          <span className="gm-readable text-sm text-parchment-warm">Carregando missões...</span>
+        </Card>
+      ) : filteredMissions.length === 0 ? (
+        <Card className="p-8 text-center space-y-3">
+          <p className="gm-readable text-parchment-warm">
+            {missions.length === 0
+              ? 'Nenhuma missão AFK criada ainda.'
+              : 'Nenhuma missão encontrada com os filtros atuais.'}
+          </p>
+          {hasActiveFilters && (
+            <Button variant="gold" size="sm" onClick={handleResetFilters}>
+              Mostrar Todas
+            </Button>
           )}
-        </div>
-
-        {/* Editor da Missão + Etapas */}
-        <div className="lg:col-span-7 space-y-6">
-          <Card variant="gold" className="p-6 space-y-4">
-            <h3 className="font-decorative text-lg font-bold text-gold-bright flex items-center gap-2">
-              <Radar className="h-5 w-5" />
-              {selectedMissionId === 'NEW' ? 'Cadastrar Nova Missão' : 'Editar Missão Selecionada'}
-            </h3>
-
-            <form onSubmit={handleSaveMission} className="space-y-4">
-              <Input
-                label="Título da Missão"
-                placeholder="Ex: Infiltração no Porto Seco do Belenzinho"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-
-              <div className="space-y-1.5">
-                <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                  Descrição Operacional
-                </label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  required
-                  className="w-full rounded-xl border border-lead bg-obsidian px-4 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                    Bairro Vinculado
-                  </label>
-                  <select
-                    value={locationId}
-                    onChange={(e) => setLocationId(e.target.value)}
-                    className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment"
-                  >
-                    <option value="">Global (Qualquer Bairro)</option>
-                    {hierarchy.districts.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {hierarchy.getDistrictLabel(d.id)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+        </Card>
+      ) : (
+        <Card variant="gold" className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-lead bg-obsidian/90">
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Título
+                  </th>
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Bairro
+                  </th>
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
                     Categoria
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment"
-                  >
-                    {MISSION_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <Input
-                  label="Duração (min)"
-                  type="number"
-                  min={1}
-                  value={String(durationMinutes)}
-                  onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                />
-                <Input
-                  label="Dificuldade Base"
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={String(baseDifficulty)}
-                  onChange={(e) => setBaseDifficulty(Number(e.target.value))}
-                />
-                <Input
-                  label="Máx. Conclusões"
-                  type="number"
-                  min={1}
-                  placeholder="Ilimitado"
-                  value={maxCompletions}
-                  onChange={(e) => setMaxCompletions(e.target.value)}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Input
-                  label="Recompensa XP"
-                  type="number"
-                  min={0}
-                  value={String(rewardXp)}
-                  onChange={(e) => setRewardXp(Number(e.target.value))}
-                />
-                <Input
-                  label="Recompensa R$"
-                  type="number"
-                  min={0}
-                  value={String(rewardMoney)}
-                  onChange={(e) => setRewardMoney(Number(e.target.value))}
-                />
-                <Input
-                  label="Penal. Fome"
-                  type="number"
-                  min={0}
-                  value={String(penaltyHunger)}
-                  onChange={(e) => setPenaltyHunger(Number(e.target.value))}
-                />
-                <Input
-                  label="Penal. Dano HP"
-                  type="number"
-                  min={0}
-                  value={String(penaltyHealth)}
-                  onChange={(e) => setPenaltyHealth(Number(e.target.value))}
-                />
-              </div>
-
-              <Button
-                type="submit"
-                variant="blood"
-                size="md"
-                disabled={
-                  createMissionMutation.isPending || updateMissionMutation.isPending
-                }
-              >
-                <Save className="h-4 w-4" />
-                {selectedMissionId === 'NEW' ? 'Criar Missão' : 'Salvar Alterações'}
-              </Button>
-            </form>
-          </Card>
-
-          {/* Etapas da Missão Selecionada */}
-          {selectedMission && (
-            <Card variant="gold" className="p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-decorative text-lg font-bold text-gold-bright">
-                  Etapas da Missão ({sortedActions.length})
-                </h3>
-                {editingActionId && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => resetActionForm(sortedActions.length + 1)}
-                  >
-                    Cancelar Edição de Etapa
-                  </Button>
-                )}
-              </div>
-
-              {sortedActions.length > 0 && (
-                <div className="space-y-3">
-                  {sortedActions.map((act) => (
-                    <div
-                      key={act.id}
-                      className="rounded-xl border border-lead bg-obsidian p-4 space-y-2"
+                  </th>
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Etapas
+                  </th>
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Combate
+                  </th>
+                  <th className="px-4 py-3.5 text-right font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Ações
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-lead">
+                {paginatedMissions.map((m) => {
+                  const hasCombat = missionHasCombat(m);
+                  const districtLabel = m.locationId
+                    ? hierarchy.getDistrictLabel(m.locationId)
+                    : 'Global';
+                  return (
+                    <tr
+                      key={m.id}
+                      className="transition-colors hover:bg-obsidian/60"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="gold">Etapa {act.stepOrder}</Badge>
-                          <span className="font-serif font-bold text-parchment">{act.name}</span>
-                          <Badge variant="muted">Dif {act.difficulty}</Badge>
-                          {(act.attributeReq || act.skillReq) && (
-                            <Badge variant="active">
-                              {[act.attributeReq, act.skillReq].filter(Boolean).join(' + ')}
-                            </Badge>
-                          )}
-                          {act.triggerCombatOn && act.triggerCombatOn !== 'NONE' && (
-                            <Badge variant="blood">
-                              Combate ({act.triggerCombatOn}) ·{' '}
-                              {Array.isArray(act.combatEnemiesJson) ? act.combatEnemiesJson.length : 0}{' '}
-                              inimigo(s)
-                            </Badge>
-                          )}
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="gm-readable font-serif font-bold text-parchment">
+                          {m.title}
                         </div>
-                        <div className="flex gap-1.5">
+                        <div className="gm-readable text-xs text-parchment-muted">
+                          {m.durationMinutes} min · Dif. base {m.baseDifficulty}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <span className="gm-readable inline-flex items-center gap-1.5 text-sm text-parchment-warm">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-gold-bright" />
+                          {districtLabel}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <Badge variant="gold">{m.category}</Badge>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <Badge variant="active">{m.Actions?.length ?? 0} etapas</Badge>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        {hasCombat ? (
+                          <Badge variant="blood">
+                            <Swords className="h-3.5 w-3.5" />
+                            Combate
+                          </Badge>
+                        ) : (
+                          <span className="gm-readable text-sm text-parchment-muted">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="flex items-center justify-end gap-2">
                           <Button
-                            variant="outline"
+                            variant="gold"
                             size="sm"
-                            onClick={() => loadActionIntoForm(act)}
+                            onClick={() => openEditMode(m)}
                           >
+                            <Edit3 className="h-3.5 w-3.5" />
                             Editar
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => deleteActionMutation.mutate(act.id)}
+                            onClick={() => handleDeleteMission(m.id)}
+                            disabled={deleteMissionMutation.isPending}
                           >
                             <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                            Excluir
                           </Button>
                         </div>
-                      </div>
-                      <p className="gm-readable text-xs text-parchment-warm">{act.description}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-              {/* Formulário de Nova / Editar Etapa */}
-              <form
-                onSubmit={handleSaveAction}
-                className="rounded-xl border border-gold-antique/45 bg-obsidian/90 p-4 space-y-3"
+          {/* Barra de Paginação */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lead bg-obsidian/70 px-4 py-3.5">
+            <p className="gm-readable text-sm text-parchment-warm">
+              Página {safePage} de {totalPages} — Total: {filteredMissions.length}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
               >
-                <h4 className="font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
-                  {editingActionId ? 'Editar Etapa Selecionada' : 'Adicionar Nova Etapa'}
-                </h4>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Input
-                    label="Ordem"
-                    type="number"
-                    min={1}
-                    value={String(actionOrder)}
-                    onChange={(e) => setActionOrder(Number(e.target.value))}
-                  />
-                  <Input
-                    label="Nome da Etapa"
-                    placeholder="Ex: Subornar Vigia Noturno"
-                    value={actionName}
-                    onChange={(e) => setActionName(e.target.value)}
-                    containerClassName="sm:col-span-2"
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                      Atributo
-                    </label>
-                    <select
-                      value={actionAttr}
-                      onChange={(e) => setActionAttr(e.target.value)}
-                      className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 font-sans text-sm text-parchment"
-                    >
-                      <option value="">Nenhum</option>
-                      {(attrsQuery.data ?? []).map((a) => (
-                        <option key={a.id} value={a.name}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                      Perícia
-                    </label>
-                    <select
-                      value={actionSkill}
-                      onChange={(e) => setActionSkill(e.target.value)}
-                      className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 font-sans text-sm text-parchment"
-                    >
-                      <option value="">Nenhuma</option>
-                      {(skillsQuery.data ?? []).map((s) => (
-                        <option key={s.id} value={s.name}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <Input
-                    label="Sucessos / Dif."
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={String(actionDifficulty)}
-                    onChange={(e) => setActionDifficulty(Number(e.target.value))}
-                  />
-                </div>
-
-                <Input
-                  label="Descrição do Desafio"
-                  value={actionDesc}
-                  onChange={(e) => setActionDesc(e.target.value)}
-                  required
-                />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Input
-                    label="Texto de Sucesso"
-                    value={actionSuccess}
-                    onChange={(e) => setActionSuccess(e.target.value)}
-                    required
-                  />
-                  <Input
-                    label="Texto de Falha"
-                    value={actionFailure}
-                    onChange={(e) => setActionFailure(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <CombatEncounterEditor
-                  triggerCombatOn={actionTriggerCombatOn}
-                  onTriggerCombatOnChange={setActionTriggerCombatOn}
-                  enemies={actionEnemies}
-                  onEnemiesChange={setActionEnemies}
-                  arenaBackdropUrl={actionBackdropUrl}
-                  onArenaBackdropUrlChange={setActionBackdropUrl}
-                  populationItems={resolvedPopulation}
-                  locations={locations}
-                />
-
-                <Button
-                  type="submit"
-                  variant="gold"
-                  size="sm"
-                  disabled={createActionMutation.isPending || updateActionMutation.isPending}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {editingActionId ? 'Salvar Etapa' : 'Adicionar Etapa'}
-                </Button>
-              </form>
-            </Card>
-          )}
-        </div>
-      </div>
+                <ChevronLeft className="h-4 w-4" />
+                Anterior
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+              >
+                Próxima
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

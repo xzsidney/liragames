@@ -1,5 +1,20 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { BookOpen, Edit3, Flag, GitBranch, Loader2, Plus, Save, Trash2, Upload } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Edit3,
+  Flag,
+  GitBranch,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
   uploadGmImage,
@@ -30,6 +45,7 @@ import type {
   GmStoryNode,
   UnifiedPopulationItem,
 } from '@/features/gm/types/gmTypes';
+import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -41,6 +57,12 @@ export interface StoriesTabProps {
   populationItems?: UnifiedPopulationItem[];
 }
 
+type StoryViewMode = 'list' | 'create' | 'edit';
+type StoryEditSection = 'scenes' | 'meta';
+type StoryStatusFilter = 'ALL' | 'READY' | 'DRAFT';
+
+const PAGE_SIZE = 15;
+
 export function StoriesTab({ locations, populationItems }: StoriesTabProps = {}) {
   const adventuresQuery = useGmAdventuresQuery();
   const themesQuery = useGmStoryThemesQuery();
@@ -51,6 +73,15 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
   const populationQuery = usePopulationListQuery();
   const resolvedLocations = locations ?? locationsQuery.data ?? [];
   const resolvedPopulation = populationItems ?? populationQuery.data?.items ?? [];
+
+  // Navegação de Modo (Consultar / Criar / Alterar)
+  const [mode, setMode] = useState<StoryViewMode>('list');
+  const [editSection, setEditSection] = useState<StoryEditSection>('scenes');
+
+  // Filtros & Paginação
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StoryStatusFilter>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [selectedAdventureId, setSelectedAdventureId] = useState<string | null>(null);
   const adventureDetailQuery = useGmAdventureDetailQuery(selectedAdventureId);
@@ -66,7 +97,6 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
   const deleteChoiceMutation = useDeleteStoryChoiceMutation();
 
   // Form da Aventura
-  const [advFormMode, setAdvFormMode] = useState<'new' | 'edit'>('new');
   const [advTitle, setAdvTitle] = useState('');
   const [advDescription, setAdvDescription] = useState('');
   const [advMaxCompletions, setAdvMaxCompletions] = useState('');
@@ -110,6 +140,35 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
 
   const adventures = adventuresQuery.data ?? [];
   const activeAdventure = adventureDetailQuery.data ?? null;
+
+  const filteredAdventures = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return adventures.filter((adv) => {
+      if (statusFilter === 'READY' && !adv.firstNodeId) return false;
+      if (statusFilter === 'DRAFT' && adv.firstNodeId) return false;
+      if (q) {
+        const hay = `${adv.title} ${adv.description ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [adventures, search, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAdventures.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedAdventures = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredAdventures.slice(start, start + PAGE_SIZE);
+  }, [filteredAdventures, safePage]);
+
+  const hasActiveFilters = search.trim() !== '' || statusFilter !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setStatusFilter('ALL');
+    setCurrentPage(1);
+  };
+
   const nodes = useMemo(() => {
     const raw = [...(activeAdventure?.nodes ?? [])];
     const firstId = activeAdventure?.firstNodeId;
@@ -131,29 +190,54 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
   }, [nodes]);
 
   const resetAdventureForm = () => {
-    setAdvFormMode('new');
     setAdvTitle('');
     setAdvDescription('');
     setAdvMaxCompletions('');
   };
 
-  const selectAdventure = (id: string) => {
-    setSelectedAdventureId(id);
+  const openCreateMode = () => {
+    resetAdventureForm();
+    setSelectedAdventureId(null);
+    setShowNodeForm(false);
+    setChoiceParentNodeId(null);
+    setFeedback(null);
+    setMode('create');
+  };
+
+  const openEditMode = (adv: (typeof adventures)[number], section: StoryEditSection = 'scenes') => {
+    setSelectedAdventureId(adv.id);
+    setAdvTitle(adv.title);
+    setAdvDescription(adv.description ?? '');
+    setAdvMaxCompletions(
+      adv.maxCompletions !== null && adv.maxCompletions !== undefined
+        ? String(adv.maxCompletions)
+        : '',
+    );
+    setShowNodeForm(false);
+    setChoiceParentNodeId(null);
+    setEditSection(section);
+    setFeedback(null);
+    setMode('edit');
+  };
+
+  const backToList = () => {
+    setMode('list');
     setShowNodeForm(false);
     setChoiceParentNodeId(null);
     setFeedback(null);
   };
 
-  const handleEditAdventureMeta = () => {
-    if (!activeAdventure) return;
-    setAdvFormMode('edit');
-    setAdvTitle(activeAdventure.title);
-    setAdvDescription(activeAdventure.description ?? '');
-    setAdvMaxCompletions(
-      activeAdventure.maxCompletions !== null && activeAdventure.maxCompletions !== undefined
-        ? String(activeAdventure.maxCompletions)
-        : '',
-    );
+  const handleSelectEditSection = (section: StoryEditSection) => {
+    if (section === 'meta' && activeAdventure) {
+      setAdvTitle(activeAdventure.title);
+      setAdvDescription(activeAdventure.description ?? '');
+      setAdvMaxCompletions(
+        activeAdventure.maxCompletions !== null && activeAdventure.maxCompletions !== undefined
+          ? String(activeAdventure.maxCompletions)
+          : '',
+      );
+    }
+    setEditSection(section);
   };
 
   const handleSaveAdventure = (e: FormEvent) => {
@@ -161,7 +245,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
     if (!advTitle.trim()) return;
     setFeedback(null);
 
-    if (advFormMode === 'edit' && activeAdventure) {
+    if (mode === 'edit' && activeAdventure) {
       updateAdvMutation.mutate(
         {
           id: activeAdventure.id,
@@ -173,7 +257,6 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
         },
         {
           onSuccess: () => {
-            resetAdventureForm();
             setFeedback({ variant: 'success', message: 'Crônica atualizada!' });
           },
           onError: (err) => {
@@ -190,9 +273,20 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
         },
         {
           onSuccess: (created) => {
-            resetAdventureForm();
             setSelectedAdventureId(created.id);
-            setFeedback({ variant: 'success', message: `Crônica "${created.title}" criada!` });
+            setAdvTitle(created.title);
+            setAdvDescription(created.description ?? '');
+            setAdvMaxCompletions(
+              created.maxCompletions !== null && created.maxCompletions !== undefined
+                ? String(created.maxCompletions)
+                : '',
+            );
+            setEditSection('scenes');
+            setMode('edit');
+            setFeedback({
+              variant: 'success',
+              message: `Crônica "${created.title}" criada! Agora construa as cenas abaixo.`,
+            });
           },
           onError: (err) => {
             setFeedback({ variant: 'error', message: extractApiError(err, 'Erro ao criar crônica.') });
@@ -200,6 +294,21 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
         },
       );
     }
+  };
+
+  const handleDeleteAdventure = (id: string) => {
+    deleteAdvMutation.mutate(id, {
+      onSuccess: () => {
+        if (selectedAdventureId === id) {
+          setSelectedAdventureId(null);
+          setMode('list');
+        }
+        setFeedback({ variant: 'success', message: 'Crônica removida.' });
+      },
+      onError: (err) => {
+        setFeedback({ variant: 'error', message: extractApiError(err, 'Erro ao excluir crônica.') });
+      },
+    });
   };
 
   const openNewNodeForm = () => {
@@ -384,385 +493,394 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <Card variant="gold" className="p-5">
-        <h2 className="font-decorative text-xl font-bold text-gold-bright">
-          Editor Split-Screen de Crônicas Solo (Livro-Jogo V5)
-        </h2>
-        <p className="mt-1 gm-readable text-sm text-parchment-warm">
-          Gerencie suas crônicas à esquerda e construa nós narrativos, temas visuais e bifurcações
-          de dados V5 à direita.
-        </p>
-      </Card>
+  const renderAdventureMetaForm = (submitLabel: string) => (
+    <form onSubmit={handleSaveAdventure} className="space-y-4">
+      <Input
+        label="Título da Crônica"
+        placeholder="Ex: Os Segredos do Parque Ibirapuera"
+        value={advTitle}
+        onChange={(e) => setAdvTitle(e.target.value)}
+        required
+      />
+      <div className="space-y-1.5">
+        <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+          Sinopse
+        </label>
+        <textarea
+          rows={3}
+          value={advDescription}
+          onChange={(e) => setAdvDescription(e.target.value)}
+          className="w-full rounded-xl border border-lead bg-obsidian px-4 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+        />
+      </div>
+      <Input
+        label="Limite de Conclusões"
+        type="number"
+        min={1}
+        placeholder="Ilimitado"
+        value={advMaxCompletions}
+        onChange={(e) => setAdvMaxCompletions(e.target.value)}
+      />
+      <Button
+        type="submit"
+        variant="blood"
+        size="md"
+        disabled={createAdvMutation.isPending || updateAdvMutation.isPending}
+      >
+        <Save className="h-4 w-4" />
+        {submitLabel}
+      </Button>
+    </form>
+  );
 
-      {feedback && (
-        <AlertBanner variant={feedback.variant} onDismiss={() => setFeedback(null)}>
-          {feedback.message}
-        </AlertBanner>
-      )}
+  // ==================== MODO 2: CRIAR ====================
+  if (mode === 'create') {
+    return (
+      <div className="space-y-6">
+        <Card variant="gold" className="p-5 space-y-2">
+          <Button variant="outline" size="sm" onClick={backToList}>
+            <ArrowLeft className="h-4 w-4" />
+            Voltar para Consulta
+          </Button>
+          <h2 className="pt-2 font-decorative text-xl font-bold text-gold-bright flex items-center gap-2">
+            <BookOpen className="h-5 w-5" />
+            Cadastrar Nova Crônica Solo (Livro-Jogo V5)
+          </h2>
+          <p className="gm-readable text-sm text-parchment-warm">
+            Crie a crônica com título, sinopse e limite de conclusões. Em seguida, você poderá
+            montar as cenas narrativas e bifurcações.
+          </p>
+        </Card>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Coluna Esquerda: Lista + Criar Aventura */}
-        <div className="lg:col-span-4 space-y-5">
-          <Card variant="gold" className="p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif text-sm font-bold uppercase tracking-wider text-gold-bright">
-                {advFormMode === 'edit' ? 'Editar Crônica' : 'Nova Crônica Solo'}
-              </h3>
-              {advFormMode === 'edit' && (
-                <Button variant="outline" size="sm" onClick={resetAdventureForm}>
-                  Nova
-                </Button>
-              )}
-            </div>
+        {feedback && (
+          <AlertBanner variant={feedback.variant} onDismiss={() => setFeedback(null)}>
+            {feedback.message}
+          </AlertBanner>
+        )}
 
-            <form onSubmit={handleSaveAdventure} className="space-y-3">
-              <Input
-                label="Título"
-                placeholder="Ex: Os Segredos do Parque Ibirapuera"
-                value={advTitle}
-                onChange={(e) => setAdvTitle(e.target.value)}
-                required
-              />
-              <div className="space-y-1.5">
-                <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                  Sinopse
-                </label>
-                <textarea
-                  rows={2}
-                  value={advDescription}
-                  onChange={(e) => setAdvDescription(e.target.value)}
-                  className="w-full rounded-xl border border-lead bg-obsidian px-3 py-2 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
-                />
-              </div>
-              <Input
-                label="Limite de Conclusões"
-                type="number"
-                min={1}
-                placeholder="Ilimitado"
-                value={advMaxCompletions}
-                onChange={(e) => setAdvMaxCompletions(e.target.value)}
-              />
+        <Card variant="gold" className="p-6 max-w-3xl">
+          {renderAdventureMetaForm('Criar Crônica & Abrir Árvore de Cenas')}
+        </Card>
+      </div>
+    );
+  }
+
+  // ==================== MODO 3: ALTERAR ====================
+  if (mode === 'edit' && selectedAdventureId) {
+    return (
+      <div className="space-y-6">
+        <Card variant="gold" className="p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button variant="outline" size="sm" onClick={backToList}>
+              <ArrowLeft className="h-4 w-4" />
+              Voltar para Consulta
+            </Button>
+
+            {activeAdventure && (
               <Button
-                type="submit"
-                variant="blood"
+                variant="outline"
                 size="sm"
-                className="w-full"
-                disabled={createAdvMutation.isPending || updateAdvMutation.isPending}
+                onClick={() => handleDeleteAdventure(activeAdventure.id)}
+                disabled={deleteAdvMutation.isPending}
               >
-                <Save className="h-3.5 w-3.5" />
-                {advFormMode === 'edit' ? 'Atualizar Crônica' : 'Criar Crônica'}
+                <Trash2 className="h-4 w-4 text-red-400" />
+                Excluir Crônica
               </Button>
-            </form>
-          </Card>
-
-          <div className="space-y-3">
-            {adventuresQuery.isLoading ? (
-              <Card className="p-5 flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-gold-bright" />
-                <span className="text-sm text-parchment-warm">Carregando crônicas...</span>
-              </Card>
-            ) : (
-              adventures.map((adv) => {
-                const isSelected = adv.id === selectedAdventureId;
-                return (
-                  <Card
-                    key={adv.id}
-                    variant={isSelected ? 'accent' : 'gold'}
-                    className="p-4 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="font-serif text-base font-bold text-parchment">
-                          {adv.title}
-                        </h4>
-                        <Badge variant="muted" className="mt-1">
-                          {adv.nodes?.length ?? 0} cenas
-                        </Badge>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          deleteAdvMutation.mutate(adv.id, {
-                            onSuccess: () => {
-                              if (selectedAdventureId === adv.id) setSelectedAdventureId(null);
-                            },
-                          });
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-red-400" />
-                      </Button>
-                    </div>
-                    {adv.description && (
-                      <p className="gm-readable text-xs text-parchment-warm line-clamp-2">
-                        {adv.description}
-                      </p>
-                    )}
-                    <Button
-                      variant={isSelected ? 'gold' : 'outline'}
-                      size="sm"
-                      onClick={() => selectAdventure(adv.id)}
-                      className="w-full"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      {isSelected ? 'Crônica Aberta' : 'Abrir Árvore de Cenas'}
-                    </Button>
-                  </Card>
-                );
-              })
             )}
           </div>
-        </div>
 
-        {/* Coluna Direita: Nós e Escolhas */}
-        <div className="lg:col-span-8 space-y-5">
-          {!selectedAdventureId ? (
-            <Card className="p-10 text-center space-y-2">
-              <BookOpen className="h-8 w-8 mx-auto text-gold-bright" />
-              <h3 className="font-decorative text-lg font-bold text-gold-bright">
-                Selecione ou crie uma Crônica ao lado
-              </h3>
-              <p className="gm-readable text-sm text-parchment-warm">
-                Aqui você edita as cenas narrativas, temas animados, retratos de cena e escolhas com
-                rolagens V5.
-              </p>
-            </Card>
-          ) : adventureDetailQuery.isLoading || !activeAdventure ? (
-            <Card className="p-8 flex items-center justify-center gap-3">
+          {adventureDetailQuery.isLoading || !activeAdventure ? (
+            <div className="flex items-center gap-3 py-2">
               <Loader2 className="h-5 w-5 animate-spin text-gold-bright" />
               <span className="gm-readable text-parchment-warm">Carregando cenas da crônica...</span>
-            </Card>
+            </div>
           ) : (
             <>
-              <Card variant="gold" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h3 className="font-decorative text-xl font-bold text-gold-bright">
+                  <h2 className="font-decorative text-xl font-bold text-gold-bright">
                     {activeAdventure.title}
-                  </h3>
-                  <p className="gm-readable text-xs text-parchment-warm">
+                  </h2>
+                  <p className="mt-1 gm-readable text-sm text-parchment-warm">
                     {nodes.length} cenas cadastradas •{' '}
                     {activeAdventure.firstNodeId
                       ? 'Cena inicial definida'
                       : 'Nenhuma cena inicial marcada ainda'}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={handleEditAdventureMeta}>
-                    <Edit3 className="h-3.5 w-3.5" />
-                    Editar Título/Sinopse
-                  </Button>
-                  <Button variant="blood" size="sm" onClick={openNewNodeForm}>
-                    <Plus className="h-3.5 w-3.5" />
+
+                {editSection === 'scenes' && (
+                  <Button variant="blood" size="md" onClick={openNewNodeForm}>
+                    <Plus className="h-4 w-4" />
                     Nova Cena / Nó
                   </Button>
-                </div>
-              </Card>
+                )}
+              </div>
 
-              {/* Editor de Cena / Nó */}
-              {showNodeForm && (
-                <Card variant="accent" className="p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-serif text-sm font-bold uppercase tracking-wider text-gold-bright">
-                      {editingNodeId ? 'Editar Cena' : 'Criar Nova Cena'}
-                    </h4>
-                    <Button variant="outline" size="sm" onClick={() => setShowNodeForm(false)}>
-                      Fechar
-                    </Button>
+              {/* Sub-abas da Edição */}
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-lead">
+                <button
+                  type="button"
+                  onClick={() => handleSelectEditSection('scenes')}
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-serif text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer',
+                    editSection === 'scenes'
+                      ? 'border-gold-bright bg-gold-antique/25 text-gold-bright'
+                      : 'border-lead bg-obsidian text-parchment-warm hover:border-gold-antique/60',
+                  )}
+                >
+                  <GitBranch className="h-4 w-4" />
+                  Árvore de Cenas & Escolhas ({nodes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectEditSection('meta')}
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-serif text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer',
+                    editSection === 'meta'
+                      ? 'border-gold-bright bg-gold-antique/25 text-gold-bright'
+                      : 'border-lead bg-obsidian text-parchment-warm hover:border-gold-antique/60',
+                  )}
+                >
+                  <Edit3 className="h-4 w-4" />
+                  Dados da Crônica
+                </button>
+              </div>
+            </>
+          )}
+        </Card>
+
+        {feedback && (
+          <AlertBanner variant={feedback.variant} onDismiss={() => setFeedback(null)}>
+            {feedback.message}
+          </AlertBanner>
+        )}
+
+        {activeAdventure && editSection === 'meta' && (
+          <Card variant="gold" className="p-6 max-w-3xl">
+            <h3 className="font-decorative text-lg font-bold text-gold-bright mb-4">
+              Dados da Crônica
+            </h3>
+            {renderAdventureMetaForm('Atualizar Crônica')}
+          </Card>
+        )}
+
+        {activeAdventure && editSection === 'scenes' && (
+          <div className="space-y-5">
+            {/* Editor de Cena / Nó */}
+            {showNodeForm && (
+              <Card variant="accent" className="p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-serif text-sm font-bold uppercase tracking-wider text-gold-bright">
+                    {editingNodeId ? 'Editar Cena' : 'Criar Nova Cena'}
+                  </h4>
+                  <Button variant="outline" size="sm" onClick={() => setShowNodeForm(false)}>
+                    Fechar
+                  </Button>
+                </div>
+
+                <form onSubmit={handleSaveNode} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                      Texto Narrativo
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={nodeNarrative}
+                      onChange={(e) => setNodeNarrative(e.target.value)}
+                      required
+                      className="w-full rounded-xl border border-lead bg-obsidian px-4 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+                    />
                   </div>
 
-                  <form onSubmit={handleSaveNode} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <Input
+                      label="Orador / NPC em Cena"
+                      placeholder="Ex: Padre Estêvão"
+                      value={nodeSpeaker}
+                      onChange={(e) => setNodeSpeaker(e.target.value)}
+                    />
                     <div className="space-y-1.5">
                       <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                        Texto Narrativo
+                        Tema Visual da Cena
                       </label>
-                      <textarea
-                        rows={4}
-                        value={nodeNarrative}
-                        onChange={(e) => setNodeNarrative(e.target.value)}
-                        required
-                        className="w-full rounded-xl border border-lead bg-obsidian px-4 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
-                      />
+                      <select
+                        value={nodeThemeId}
+                        onChange={(e) => setNodeThemeId(e.target.value)}
+                        className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment"
+                      >
+                        <option value="">Padrão</option>
+                        {(themesQuery.data ?? []).map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
+                    <div className="flex items-end pb-3">
+                      <label className="inline-flex items-center gap-2 font-sans text-sm text-parchment cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={nodeIsEnding}
+                          onChange={(e) => setNodeIsEnding(e.target.checked)}
+                          className="h-4 w-4 accent-amber-400"
+                        />
+                        Cena Final (Ending)
+                      </label>
+                    </div>
+                  </div>
 
+                  {/* Rota A / Rota B (NPC Conectado ao World Director) */}
+                  <div className="rounded-xl border border-lead bg-obsidian p-3.5 space-y-3">
+                    <span className="block font-serif text-xs font-bold uppercase tracking-wider text-amber-300">
+                      Conexão com NPC Vivo (Rota A ALIVE / Rota B DEAD)
+                    </span>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <Input
-                        label="Orador / NPC em Cena"
-                        placeholder="Ex: Padre Estêvão"
-                        value={nodeSpeaker}
-                        onChange={(e) => setNodeSpeaker(e.target.value)}
-                      />
                       <div className="space-y-1.5">
                         <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                          Tema Visual da Cena
+                          Espécie do NPC
                         </label>
                         <select
-                          value={nodeThemeId}
-                          onChange={(e) => setNodeThemeId(e.target.value)}
-                          className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment"
+                          value={nodeReqNpcSpecies}
+                          onChange={(e) => {
+                            setNodeReqNpcSpecies(e.target.value);
+                            setNodeReqNpcId('');
+                          }}
+                          className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment"
                         >
-                          <option value="">Padrão</option>
-                          {(themesQuery.data ?? []).map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
+                          <option value="">Nenhum NPC vinculado</option>
+                          <option value="HUMAN">Humano</option>
+                          <option value="VAMPIRE">Vampiro</option>
+                          <option value="HUNTER">Caçador</option>
+                          <option value="WEREWOLF">Lobisomem</option>
+                          <option value="MAGE">Mago</option>
                         </select>
                       </div>
-                      <div className="flex items-end pb-3">
-                        <label className="inline-flex items-center gap-2 font-sans text-sm text-parchment cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={nodeIsEnding}
-                            onChange={(e) => setNodeIsEnding(e.target.checked)}
-                            className="h-4 w-4 accent-amber-400"
-                          />
-                          Cena Final (Ending)
+
+                      <div className="space-y-1.5">
+                        <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                          NPC Referenciado
                         </label>
+                        <select
+                          value={nodeReqNpcId}
+                          onChange={(e) => setNodeReqNpcId(e.target.value)}
+                          disabled={!nodeReqNpcSpecies}
+                          className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment disabled:opacity-50"
+                        >
+                          <option value="">Selecione um NPC...</option>
+                          {(populationQuery.data?.items ?? [])
+                            .filter((p) => !nodeReqNpcSpecies || p.species === nodeReqNpcSpecies)
+                            .map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} ({p.status})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
+                          Cena Fallback se DEAD (Rota B)
+                        </label>
+                        <select
+                          value={nodeFallbackDeadId}
+                          onChange={(e) => setNodeFallbackDeadId(e.target.value)}
+                          disabled={!nodeReqNpcId}
+                          className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment disabled:opacity-50"
+                        >
+                          <option value="">Sem desvio</option>
+                          {nodes
+                            .filter((n) => n.id !== editingNodeId)
+                            .map((n, idx) => (
+                              <option key={n.id} value={n.id}>
+                                Cena #{idx + 1}: {n.narrativeText.slice(0, 30)}
+                              </option>
+                            ))}
+                        </select>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Rota A / Rota B (NPC Conectado ao World Director) */}
-                    <div className="rounded-xl border border-lead bg-obsidian p-3.5 space-y-3">
-                      <span className="block font-serif text-xs font-bold uppercase tracking-wider text-amber-300">
-                        Conexão com NPC Vivo (Rota A ALIVE / Rota B DEAD)
-                      </span>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {(['bg', 'left', 'right'] as const).map((slot) => {
+                      const labelText =
+                        slot === 'bg'
+                          ? 'Fundo da Cena'
+                          : slot === 'left'
+                            ? 'Ator Esquerda'
+                            : 'Ator Direita';
+                      const val =
+                        slot === 'bg'
+                          ? nodeBgUrl
+                          : slot === 'left'
+                            ? nodeLeftUrl
+                            : nodeRightUrl;
+                      const setter =
+                        slot === 'bg'
+                          ? setNodeBgUrl
+                          : slot === 'left'
+                            ? setNodeLeftUrl
+                            : setNodeRightUrl;
+                      return (
+                        <div key={slot} className="space-y-1">
                           <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                            Espécie do NPC
+                            {labelText}
                           </label>
-                          <select
-                            value={nodeReqNpcSpecies}
-                            onChange={(e) => {
-                              setNodeReqNpcSpecies(e.target.value);
-                              setNodeReqNpcId('');
-                            }}
-                            className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment"
-                          >
-                            <option value="">Nenhum NPC vinculado</option>
-                            <option value="HUMAN">Humano</option>
-                            <option value="VAMPIRE">Vampiro</option>
-                            <option value="HUNTER">Caçador</option>
-                            <option value="WEREWOLF">Lobisomem</option>
-                            <option value="MAGE">Mago</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                            NPC Referenciado
-                          </label>
-                          <select
-                            value={nodeReqNpcId}
-                            onChange={(e) => setNodeReqNpcId(e.target.value)}
-                            disabled={!nodeReqNpcSpecies}
-                            className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment disabled:opacity-50"
-                          >
-                            <option value="">Selecione um NPC...</option>
-                            {(populationQuery.data?.items ?? [])
-                              .filter((p) => !nodeReqNpcSpecies || p.species === nodeReqNpcSpecies)
-                              .map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name} ({p.status})
-                                </option>
-                              ))}
-                          </select>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                            Cena Fallback se DEAD (Rota B)
-                          </label>
-                          <select
-                            value={nodeFallbackDeadId}
-                            onChange={(e) => setNodeFallbackDeadId(e.target.value)}
-                            disabled={!nodeReqNpcId}
-                            className="w-full rounded-xl border border-lead bg-charcoal px-3 py-2.5 text-sm text-parchment disabled:opacity-50"
-                          >
-                            <option value="">Sem desvio</option>
-                            {nodes
-                              .filter((n) => n.id !== editingNodeId)
-                              .map((n, idx) => (
-                                <option key={n.id} value={n.id}>
-                                  Cena #{idx + 1}: {n.narrativeText.slice(0, 30)}
-                                </option>
-                              ))}
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      {(['bg', 'left', 'right'] as const).map((slot) => {
-                        const labelText =
-                          slot === 'bg'
-                            ? 'Fundo da Cena'
-                            : slot === 'left'
-                              ? 'Ator Esquerda'
-                              : 'Ator Direita';
-                        const val =
-                          slot === 'bg'
-                            ? nodeBgUrl
-                            : slot === 'left'
-                              ? nodeLeftUrl
-                              : nodeRightUrl;
-                        const setter =
-                          slot === 'bg'
-                            ? setNodeBgUrl
-                            : slot === 'left'
-                              ? setNodeLeftUrl
-                              : setNodeRightUrl;
-                        return (
-                          <div key={slot} className="space-y-1">
-                            <label className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm">
-                              {labelText}
-                            </label>
-                            <div className="flex gap-1.5">
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={val}
+                              onChange={(e) => setter(e.target.value)}
+                              placeholder="/uploads/stories/..."
+                              className="flex-1 min-w-0 rounded-lg border border-lead bg-obsidian px-2.5 py-2 text-xs text-parchment"
+                            />
+                            <label className="inline-flex items-center rounded-lg border border-gold-antique/60 bg-gold-antique/15 px-2.5 py-2 text-gold-bright cursor-pointer">
+                              {uploadingSlot === slot ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Upload className="h-3.5 w-3.5" />
+                              )}
                               <input
-                                type="text"
-                                value={val}
-                                onChange={(e) => setter(e.target.value)}
-                                placeholder="/uploads/stories/..."
-                                className="flex-1 min-w-0 rounded-lg border border-lead bg-obsidian px-2.5 py-2 text-xs text-parchment"
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                className="sr-only"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) void handleUploadSceneAsset(slot, f);
+                                }}
                               />
-                              <label className="inline-flex items-center rounded-lg border border-gold-antique/60 bg-gold-antique/15 px-2.5 py-2 text-gold-bright cursor-pointer">
-                                {uploadingSlot === slot ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Upload className="h-3.5 w-3.5" />
-                                )}
-                                <input
-                                  type="file"
-                                  accept="image/png,image/jpeg,image/webp"
-                                  className="sr-only"
-                                  onChange={(e) => {
-                                    const f = e.target.files?.[0];
-                                    if (f) void handleUploadSceneAsset(slot, f);
-                                  }}
-                                />
-                              </label>
-                            </div>
+                            </label>
                           </div>
-                        );
-                      })}
-                    </div>
+                        </div>
+                      );
+                    })}
+                  </div>
 
-                    <Button
-                      type="submit"
-                      variant="blood"
-                      size="md"
-                      disabled={createNodeMutation.isPending || updateNodeMutation.isPending}
-                    >
-                      <Save className="h-4 w-4" />
-                      {editingNodeId ? 'Salvar Cena' : 'Criar Cena'}
-                    </Button>
-                  </form>
-                </Card>
-              )}
+                  <Button
+                    type="submit"
+                    variant="blood"
+                    size="md"
+                    disabled={createNodeMutation.isPending || updateNodeMutation.isPending}
+                  >
+                    <Save className="h-4 w-4" />
+                    {editingNodeId ? 'Salvar Cena' : 'Criar Cena'}
+                  </Button>
+                </form>
+              </Card>
+            )}
 
-              {/* Lista de Nós */}
+            {/* Lista de Nós */}
+            {nodes.length === 0 ? (
+              <Card variant="gold" className="p-8 text-center space-y-3">
+                <p className="gm-readable text-parchment-warm">
+                  Nenhuma cena criada nesta crônica ainda.
+                </p>
+                <Button variant="blood" size="md" onClick={openNewNodeForm}>
+                  <Plus className="h-4 w-4" />
+                  Criar Primeira Cena
+                </Button>
+              </Card>
+            ) : (
               <div className="space-y-4">
                 {nodes.map((node, index) => {
                   const isFirst = node.id === activeAdventure.firstNodeId;
@@ -800,6 +918,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
                             size="sm"
                             onClick={() => openEditNodeForm(node)}
                           >
+                            <Edit3 className="h-3.5 w-3.5" />
                             Editar
                           </Button>
                           <Button
@@ -813,6 +932,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
                             }
                           >
                             <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                            Excluir
                           </Button>
                         </div>
                       </div>
@@ -823,8 +943,8 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
 
                       {/* Escolhas da Cena */}
                       <div className="space-y-2.5 pt-3 border-t border-lead">
-                        <div className="flex items-center justify-between">
-                          <span className="font-serif text-xs font-bold uppercase tracking-wider text-parchment-muted flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="gm-readable font-serif text-xs font-bold uppercase tracking-wider text-parchment-muted flex items-center gap-1.5">
                             <GitBranch className="h-3.5 w-3.5" />
                             Escolhas / Ramificações ({choices.length})
                           </span>
@@ -862,12 +982,12 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
                                   </Badge>
                                 )}
                                 {ch.successNodeId && (
-                                  <span className="text-emerald-300">
+                                  <span className="gm-readable text-emerald-300">
                                     ✓ {nodeLabelMap.get(ch.successNodeId) ?? ch.successNodeId}
                                   </span>
                                 )}
                                 {ch.failureNodeId && (
-                                  <span className="text-red-300">
+                                  <span className="gm-readable text-red-300">
                                     ✕ {nodeLabelMap.get(ch.failureNodeId) ?? ch.failureNodeId}
                                   </span>
                                 )}
@@ -1104,10 +1224,214 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
                   );
                 })}
               </div>
-            </>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== MODO 1: CONSULTAR (LISTA PAGINADA) ====================
+  return (
+    <div className="space-y-6">
+      <Card variant="gold" className="p-5 space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-decorative text-xl font-bold text-gold-bright">
+              Crônicas Solo — Livro-Jogo V5 ({adventures.length})
+            </h2>
+            <p className="mt-1 gm-readable text-sm text-parchment-warm">
+              Consulte suas crônicas interativas ou abra uma aventura para editar cenas, temas e
+              escolhas V5.
+            </p>
+          </div>
+          <Button variant="blood" size="md" onClick={openCreateMode}>
+            <Plus className="h-4 w-4" />
+            Nova Crônica
+          </Button>
+        </div>
+
+        {/* Busca & Filtros */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Input
+            label="Buscar Crônica"
+            placeholder="Título ou sinopse..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+            leftIcon={<Search className="h-4 w-4" />}
+            containerClassName="md:col-span-2"
+          />
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="gm-story-filter-status"
+              className="block font-serif text-xs font-bold uppercase tracking-wider text-parchment-warm"
+            >
+              Estado da Crônica
+            </label>
+            <select
+              id="gm-story-filter-status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as StoryStatusFilter);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-lead bg-obsidian px-3 py-3 font-sans text-sm text-parchment focus:border-gold-antique focus:outline-none"
+            >
+              <option value="ALL">Todas</option>
+              <option value="READY">Com Cena Inicial</option>
+              <option value="DRAFT">Sem Cena Inicial</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-lead">
+          <p className="gm-readable text-sm font-semibold text-gold-bright" aria-live="polite">
+            Página {safePage} de {totalPages} — Total: {filteredAdventures.length}
+            {hasActiveFilters ? ` (de ${adventures.length} cadastradas)` : ''}
+          </p>
+
+          {hasActiveFilters && (
+            <Button variant="outline" size="sm" onClick={handleResetFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Limpar Filtros
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
+
+      {feedback && (
+        <AlertBanner variant={feedback.variant} onDismiss={() => setFeedback(null)}>
+          {feedback.message}
+        </AlertBanner>
+      )}
+
+      {adventuresQuery.isLoading ? (
+        <Card className="p-8 flex items-center justify-center gap-3">
+          <Loader2 className="h-5 w-5 animate-spin text-gold-bright" />
+          <span className="gm-readable text-sm text-parchment-warm">Carregando crônicas...</span>
+        </Card>
+      ) : filteredAdventures.length === 0 ? (
+        <Card className="p-8 text-center space-y-3">
+          <p className="gm-readable text-parchment-warm">
+            {adventures.length === 0
+              ? 'Nenhuma crônica solo criada ainda.'
+              : 'Nenhuma crônica encontrada com os filtros atuais.'}
+          </p>
+          {hasActiveFilters && (
+            <Button variant="gold" size="sm" onClick={handleResetFilters}>
+              Mostrar Todas
+            </Button>
+          )}
+        </Card>
+      ) : (
+        <Card variant="gold" className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-lead bg-obsidian/90">
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Título
+                  </th>
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Cenas
+                  </th>
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Cena Inicial
+                  </th>
+                  <th className="px-4 py-3.5 font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Limite
+                  </th>
+                  <th className="px-4 py-3.5 text-right font-serif text-xs font-bold uppercase tracking-wider text-gold-bright">
+                    Ações
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-lead">
+                {paginatedAdventures.map((adv) => (
+                  <tr key={adv.id} className="transition-colors hover:bg-obsidian/60">
+                    <td className="px-4 py-3.5 align-middle">
+                      <div className="gm-readable font-serif font-bold text-parchment">
+                        {adv.title}
+                      </div>
+                      {adv.description && (
+                        <div className="gm-readable text-xs text-parchment-muted line-clamp-1 max-w-md">
+                          {adv.description}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      <Badge variant="active">{adv.nodes?.length ?? 0} cenas</Badge>
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      {adv.firstNodeId ? (
+                        <Badge variant="gold">Definida</Badge>
+                      ) : (
+                        <Badge variant="muted">Pendente</Badge>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      <span className="gm-readable text-sm text-parchment-warm">
+                        {adv.maxCompletions ? `${adv.maxCompletions}x` : 'Ilimitado'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          variant="gold"
+                          size="sm"
+                          onClick={() => openEditMode(adv, 'scenes')}
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Editar
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleDeleteAdventure(adv.id)}
+                          disabled={deleteAdvMutation.isPending}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                          Excluir
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lead bg-obsidian/70 px-4 py-3.5">
+            <p className="gm-readable text-sm text-parchment-warm">
+              Página {safePage} de {totalPages} — Total: {filteredAdventures.length}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Anterior
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+              >
+                Próxima
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
