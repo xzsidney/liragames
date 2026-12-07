@@ -113,6 +113,8 @@ export interface ArenaConfigPayload {
   enemyLeftPct: number;
   enemyBottomPct: number;
   enemyScale: number;
+  playerFlipX?: boolean;
+  enemyFlipX?: boolean;
 }
 
 export interface CombatStartResponse {

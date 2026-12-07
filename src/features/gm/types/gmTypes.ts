@@ -41,6 +41,8 @@ export interface DefinitionArenaItem {
   enemyLeftPct: number;
   enemyBottomPct: number;
   enemyScale: number;
+  playerFlipX: boolean;
+  enemyFlipX: boolean;
   isActive: boolean;
 }
 

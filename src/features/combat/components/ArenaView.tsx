@@ -1222,6 +1222,8 @@ export function ArenaView({
               fallbackSrc={getClanSpriteUrl(playerUnit.clan)}
               alt={playerUnit.name}
               className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
+                arenaCfg?.playerFlipX ? '-scale-x-100' : ''
+              } ${
                 hitUnitIds.includes(playerUnit.id)
                   ? 'brightness-150 drop-shadow-[0_0_22px_rgba(239,68,68,0.95)]'
                   : activeUnitId === playerUnit.id
@@ -1325,6 +1327,10 @@ export function ArenaView({
                   fallbackSrc={getClanSpriteUrl(enemy.clan)}
                   alt={enemy.name}
                   className={`relative z-10 h-36 sm:h-44 w-auto transition-all duration-200 ${
+                    arenaCfg?.enemyFlipX ? '-scale-x-100' : ''
+                  } ${
+                arenaCfg?.playerFlipX ? '-scale-x-100' : ''
+              } ${
                     isHit
                       ? 'brightness-150 drop-shadow-[0_0_24px_rgba(255,255,255,0.9)]'
                       : isTarget

@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
+  FlipHorizontal2,
   ImagePlus,
   Layers,
   Link2,
+  Pencil,
   Plus,
   RotateCcw,
   Save,
@@ -47,8 +50,12 @@ const DEFAULT_ARENA_DRAFT: Omit<DefinitionArenaItem, 'id' | 'slug'> = {
   enemyLeftPct: 72,
   enemyBottomPct: 28,
   enemyScale: 1.32,
+  playerFlipX: false,
+  enemyFlipX: true,
   isActive: true,
 };
+
+type SubViewMode = 'LIST' | 'EDITOR';
 
 export function ArenasTab() {
   const arenasQuery = useGmArenasQuery();
@@ -61,14 +68,16 @@ export function ArenasTab() {
   const bindArena = useBindGmArenaMutation();
   const updateNpcSprite = useUpdateNpcCombatSpriteMutation();
 
-  const [selectedArenaId, setSelectedArenaId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<SubViewMode>('LIST');
+  const [editingArenaId, setEditingArenaId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Omit<DefinitionArenaItem, 'id' | 'slug'>>(DEFAULT_ARENA_DRAFT);
   const [slugDraft, setSlugDraft] = useState('');
   const [previewEnemySprite, setPreviewEnemySprite] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [uploadingFolder, setUploadingFolder] = useState<'arenas' | 'sprites' | null>(null);
 
-  // Filtros de vínculo & NPCs
+  // Busca & Filtros na Lista
+  const [arenaSearch, setArenaSearch] = useState('');
   const [bindTargetType, setBindTargetType] = useState<'LOCATION' | 'MISSION_ACTION'>('LOCATION');
   const [bindTargetId, setBindTargetId] = useState('');
   const [bindArenaId, setBindArenaId] = useState('');
@@ -82,32 +91,19 @@ export function ArenasTab() {
   const spriteAssets = assetsQuery.data?.sprites ?? [];
   const npcs = populationQuery.data?.items ?? [];
 
-  useEffect(() => {
-    if (!selectedArenaId && arenas.length > 0) {
-      const first = arenas[0];
-      setSelectedArenaId(first.id);
-      setSlugDraft(first.slug);
-      setDraft({
-        name: first.name,
-        description: first.description ?? '',
-        backdropUrl: first.backdropUrl,
-        floorUrl: first.floorUrl ?? null,
-        backdropTranslateY: Number(first.backdropTranslateY ?? -25),
-        floorTranslateY: Number(first.floorTranslateY ?? 1),
-        playerLeftPct: Number(first.playerLeftPct ?? 28),
-        playerBottomPct: Number(first.playerBottomPct ?? 26),
-        playerScale: Number(first.playerScale ?? 1.42),
-        enemyLeftPct: Number(first.enemyLeftPct ?? 72),
-        enemyBottomPct: Number(first.enemyBottomPct ?? 28),
-        enemyScale: Number(first.enemyScale ?? 1.32),
-        isActive: first.isActive,
-      });
-      setBindArenaId(first.id);
-    }
-  }, [arenas, selectedArenaId]);
+  const filteredArenas = useMemo(() => {
+    const q = arenaSearch.trim().toLowerCase();
+    return arenas.filter(
+      (a) =>
+        !q ||
+        a.name.toLowerCase().includes(q) ||
+        a.slug.toLowerCase().includes(q) ||
+        a.backdropUrl.toLowerCase().includes(q),
+    );
+  }, [arenas, arenaSearch]);
 
-  const handleSelectArena = (arena: DefinitionArenaItem) => {
-    setSelectedArenaId(arena.id);
+  const openEditArena = (arena: DefinitionArenaItem) => {
+    setEditingArenaId(arena.id);
     setSlugDraft(arena.slug);
     setDraft({
       name: arena.name,
@@ -122,16 +118,20 @@ export function ArenasTab() {
       enemyLeftPct: Number(arena.enemyLeftPct ?? 72),
       enemyBottomPct: Number(arena.enemyBottomPct ?? 28),
       enemyScale: Number(arena.enemyScale ?? 1.32),
+      playerFlipX: Boolean(arena.playerFlipX ?? false),
+      enemyFlipX: Boolean(arena.enemyFlipX ?? true),
       isActive: arena.isActive,
     });
     setFeedback(null);
+    setViewMode('EDITOR');
   };
 
-  const handleNewArena = () => {
-    setSelectedArenaId('__NEW__');
+  const openNewArena = () => {
+    setEditingArenaId(null);
     setSlugDraft('');
     setDraft({ ...DEFAULT_ARENA_DRAFT, name: 'Nova Arena Tática' });
     setFeedback(null);
+    setViewMode('EDITOR');
   };
 
   const handleSaveArena = async () => {
@@ -141,32 +141,34 @@ export function ArenasTab() {
     }
 
     try {
-      if (selectedArenaId && selectedArenaId !== '__NEW__') {
+      if (editingArenaId) {
         const updated = await updateArena.mutateAsync({
-          id: selectedArenaId,
+          id: editingArenaId,
           payload: { ...draft, slug: slugDraft || undefined },
         });
-        setFeedback(`Arena "${updated.name}" atualizada com sucesso!`);
+        setFeedback(`Arena "${updated.name}" salva com sucesso!`);
       } else {
         const created = await createArena.mutateAsync({
           ...draft,
           slug: slugDraft || undefined,
         });
-        setSelectedArenaId(created.id);
+        setEditingArenaId(created.id);
         setSlugDraft(created.slug);
         setFeedback(`Arena "${created.name}" criada com sucesso!`);
       }
+      setViewMode('LIST');
     } catch (err: any) {
       setFeedback(err?.response?.data?.error || 'Erro ao salvar arena.');
     }
   };
 
-  const handleDeleteArena = async () => {
-    if (!selectedArenaId || selectedArenaId === '__NEW__') return;
+  const handleDeleteArena = async (arena: DefinitionArenaItem) => {
     try {
-      await deleteArena.mutateAsync(selectedArenaId);
-      setSelectedArenaId(null);
-      setFeedback('Arena removida.');
+      await deleteArena.mutateAsync(arena.id);
+      setFeedback(`Arena "${arena.name}" excluída.`);
+      if (editingArenaId === arena.id) {
+        setViewMode('LIST');
+      }
     } catch (err: any) {
       setFeedback(err?.response?.data?.error || 'Erro ao excluir arena.');
     }
@@ -218,7 +220,7 @@ export function ArenasTab() {
     const q = npcSearch.trim().toLowerCase();
     return npcs
       .filter((n) => !q || n.name.toLowerCase().includes(q) || n.species.toLowerCase().includes(q))
-      .slice(0, 60);
+      .slice(0, 80);
   }, [npcs, npcSearch]);
 
   const selectedNpc = useMemo(() => {
@@ -245,88 +247,41 @@ export function ArenasTab() {
     }
   };
 
-  const isLayeredPreview = draft.backdropUrl.toLowerCase().endsWith('.png');
-  const resolvedPreviewFloor = resolveMediaUrl(draft.floorUrl) || resolveMediaUrl(ARENA_FLOOR_URL);
-  const resolvedPreviewBackdrop = resolveMediaUrl(draft.backdropUrl) || resolveMediaUrl(ARENA_BACKDROP_URL);
+  // ==================== TELA ÚNICA DE EDIÇÃO / CRIAÇÃO (SEM SCROLL) ====================
+  if (viewMode === 'EDITOR') {
+    const isLayeredPreview = draft.backdropUrl.toLowerCase().endsWith('.png');
+    const resolvedPreviewFloor = resolveMediaUrl(draft.floorUrl) || resolveMediaUrl(ARENA_FLOOR_URL);
+    const resolvedPreviewBackdrop =
+      resolveMediaUrl(draft.backdropUrl) || resolveMediaUrl(ARENA_BACKDROP_URL);
 
-  return (
-    <div className="space-y-6">
-      {feedback && (
-        <div className="rounded-xl border border-gold-antique/50 bg-gold-antique/10 px-4 py-3 text-sm text-gold-bright flex items-center justify-between gap-3">
-          <span>{feedback}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
-
-      {/* BLOCO 1: CATÁLOGO + EDITOR VISUAL COM PREVIEW */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Lista de Arenas */}
-        <Card variant="obsidian" className="xl:col-span-4 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2 border-b border-lead pb-3">
-            <div className="flex items-center gap-2">
-              <Swords className="h-4 w-4 text-gold-bright" />
-              <h2 className="font-serif text-sm font-bold uppercase tracking-wider text-gold-bright">
-                Catálogo de Arenas ({arenas.length})
-              </h2>
-            </div>
-            <Button size="sm" variant="gold" onClick={handleNewArena}>
-              <Plus className="h-3.5 w-3.5" />
-              Nova
-            </Button>
+    return (
+      <div className="space-y-4">
+        {feedback && (
+          <div className="rounded-xl border border-gold-antique/50 bg-gold-antique/10 px-4 py-2.5 text-sm text-gold-bright flex items-center justify-between gap-3">
+            <span>{feedback}</span>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
+            >
+              Fechar
+            </button>
           </div>
+        )}
 
-          <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
-            {arenas.map((arena) => {
-              const active = selectedArenaId === arena.id;
-              return (
-                <button
-                  key={arena.id}
-                  type="button"
-                  onClick={() => handleSelectArena(arena)}
-                  className={`w-full text-left rounded-xl border p-3 transition cursor-pointer ${
-                    active
-                      ? 'border-gold-bright bg-gold-antique/15'
-                      : 'border-lead bg-charcoal/70 hover:border-gold-antique/50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-serif text-sm font-bold text-parchment truncate">
-                      {arena.name}
-                    </span>
-                    <Badge variant={arena.isActive ? 'emerald' : 'muted'}>
-                      {arena.isActive ? 'Ativa' : 'Inativa'}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 font-mono text-[11px] text-parchment-muted truncate">
-                    {arena.backdropUrl}
-                  </p>
-                </button>
-              );
-            })}
-            {arenas.length === 0 && (
-              <p className="text-xs text-parchment-muted py-4 text-center">
-                Nenhuma arena cadastrada ainda. Clique em "Nova" para criar.
-              </p>
-            )}
-          </div>
-        </Card>
-
-        {/* Editor Visual + Preview ao Vivo */}
-        <Card variant="obsidian" className="xl:col-span-8 p-5 space-y-5">
+        <Card variant="obsidian" className="p-4 sm:p-5 space-y-4">
+          {/* Barra superior do Editor */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lead pb-3">
-            <div>
-              <h2 className="font-serif text-base font-bold text-gold-bright">
-                {selectedArenaId === '__NEW__' ? 'Criar Nova Arena' : `Editar Arena: ${draft.name || '...'}`}
-              </h2>
-              <p className="text-xs text-parchment-muted">
-                Ajuste o fundo e a posição exata dos bonequinhos sobre o chão no preview abaixo.
-              </p>
+            <div className="flex items-center gap-3">
+              <Button size="sm" variant="outline" onClick={() => setViewMode('LIST')}>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Voltar à Lista
+              </Button>
+              <div>
+                <h2 className="font-serif text-base font-bold text-gold-bright">
+                  {editingArenaId ? `Editar Arena: ${draft.name || '...'}` : 'Nova Arena Tática'}
+                </h2>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -343,18 +298,14 @@ export function ArenasTab() {
                     enemyLeftPct: DEFAULT_ARENA_DRAFT.enemyLeftPct,
                     enemyBottomPct: DEFAULT_ARENA_DRAFT.enemyBottomPct,
                     enemyScale: DEFAULT_ARENA_DRAFT.enemyScale,
+                    playerFlipX: DEFAULT_ARENA_DRAFT.playerFlipX,
+                    enemyFlipX: DEFAULT_ARENA_DRAFT.enemyFlipX,
                   }))
                 }
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restaurar Padrão
               </Button>
-              {selectedArenaId && selectedArenaId !== '__NEW__' && (
-                <Button size="sm" variant="blood" onClick={handleDeleteArena}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Excluir
-                </Button>
-              )}
               <Button
                 size="sm"
                 variant="gold"
@@ -367,266 +318,449 @@ export function ArenasTab() {
             </div>
           </div>
 
-          {/* PREVIEW 16:9 AO VIVO */}
-          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-gold-antique/40 bg-[#0B0A0D]">
-            {(isLayeredPreview || draft.floorUrl) && (
-              <img
-                src={resolvedPreviewFloor}
-                alt="Chão Preview"
-                style={{ transform: `translateY(${draft.floorTranslateY}%)` }}
-                className="absolute inset-0 h-full w-full object-cover object-bottom"
-              />
-            )}
-            <img
-              src={resolvedPreviewBackdrop}
-              alt="Fundo Preview"
-              style={{ transform: `translateY(${draft.backdropTranslateY}%)` }}
-              className={`absolute inset-0 h-full w-full object-cover ${
-                isLayeredPreview ? 'object-bottom' : 'object-center'
-              }`}
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08070B]/45 via-transparent to-black/30" />
-
-            {/* Jogador Preview */}
-            <div
-              style={{
-                left: `${draft.playerLeftPct}%`,
-                bottom: `${draft.playerBottomPct}%`,
-                transform: 'translate(-50%, 0)',
-              }}
-              className="absolute z-20 flex flex-col items-center"
-            >
-              <div
-                style={{
-                  transform: `scale(${draft.playerScale})`,
-                  transformOrigin: 'bottom center',
-                }}
-                className="relative flex items-center justify-center"
-              >
-                <div className="pointer-events-none absolute -bottom-1.5 h-4 w-24 rounded-[50%] bg-black/80 blur-[3px]" />
-                <Sprite25D
-                  src={getClanSpriteUrl('Assamita')}
-                  fallbackSrc={getClanSpriteUrl('Assamita')}
-                  alt="Jogador Preview"
-                  className="relative z-10 h-32 sm:h-36 w-auto"
+          {/* SPLIT HORIZONTAL: PREVIEW FIXO À ESQUERDA + CONTROLES À DIREITA (SEM SCROLL) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            {/* Esquerda: Preview 16:9 + Galeria de Fundos */}
+            <div className="xl:col-span-7 space-y-3">
+              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-gold-antique/40 bg-[#0B0A0D]">
+                {(isLayeredPreview || draft.floorUrl) && (
+                  <img
+                    src={resolvedPreviewFloor}
+                    alt="Chão Preview"
+                    style={{ transform: `translateY(${draft.floorTranslateY}%)` }}
+                    className="absolute inset-0 h-full w-full object-cover object-bottom"
+                  />
+                )}
+                <img
+                  src={resolvedPreviewBackdrop}
+                  alt="Fundo Preview"
+                  style={{ transform: `translateY(${draft.backdropTranslateY}%)` }}
+                  className={`absolute inset-0 h-full w-full object-cover ${
+                    isLayeredPreview ? 'object-bottom' : 'object-center'
+                  }`}
                 />
-              </div>
-            </div>
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08070B]/45 via-transparent to-black/30" />
 
-            {/* Inimigo Preview */}
-            <div
-              style={{
-                left: `${draft.enemyLeftPct}%`,
-                bottom: `${draft.enemyBottomPct}%`,
-                transform: 'translate(-50%, 0)',
-              }}
-              className="absolute z-20 flex flex-col items-center"
-            >
-              <div
-                style={{
-                  transform: `scale(${draft.enemyScale})`,
-                  transformOrigin: 'bottom center',
-                }}
-                className="relative flex items-center justify-center"
-              >
-                <div className="pointer-events-none absolute -bottom-1.5 h-4 w-24 rounded-[50%] bg-black/80 blur-[3px]" />
-                <Sprite25D
-                  src={previewEnemySprite || spriteAssets[0]?.url || getClanSpriteUrl('Gangrel')}
-                  fallbackSrc={getClanSpriteUrl('Gangrel')}
-                  alt="Inimigo Preview"
-                  className="relative z-10 h-32 sm:h-36 w-auto -scale-x-100"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* CAMPOS DE TEXTO + GALERIA DE FUNDOS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="space-y-1 text-xs">
-              <span className="font-semibold text-parchment-muted">Nome da Arena</span>
-              <input
-                type="text"
-                value={draft.name}
-                onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
-                className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
-                placeholder="Ex.: Beco da Balança — Campo Limpo"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="font-semibold text-parchment-muted">Slug (único)</span>
-              <input
-                type="text"
-                value={slugDraft}
-                onChange={(e) => setSlugDraft(e.target.value)}
-                className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm font-mono text-parchment"
-                placeholder="gerado-automaticamente"
-              />
-            </label>
-          </div>
-
-          {/* Galeria de Fundos da Hostinger + Upload */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-parchment-muted flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-gold-bright" />
-                Fundos disponíveis em /uploads/arenas/ ({arenaAssets.length})
-              </span>
-              <label className="inline-flex items-center gap-1.5 rounded-lg border border-gold-antique/50 bg-gold-antique/15 px-3 py-1.5 text-xs font-semibold text-gold-bright cursor-pointer hover:bg-gold-antique/25">
-                <ImagePlus className="h-3.5 w-3.5" />
-                {uploadingFolder === 'arenas' ? 'Enviando...' : 'Subir Novo Fundo'}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) => void handleUploadImage('arenas', e.target.files?.[0])}
-                />
-              </label>
-            </div>
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              {arenaAssets.map((asset) => {
-                const selected = draft.backdropUrl === asset.url;
-                return (
-                  <button
-                    key={asset.url}
-                    type="button"
-                    onClick={() => setDraft((p) => ({ ...p, backdropUrl: asset.url }))}
-                    className={`shrink-0 rounded-lg border p-1 transition cursor-pointer ${
-                      selected ? 'border-gold-bright ring-2 ring-gold-bright/50' : 'border-lead opacity-80 hover:opacity-100'
-                    }`}
+                {/* Jogador Preview */}
+                <div
+                  style={{
+                    left: `${draft.playerLeftPct}%`,
+                    bottom: `${draft.playerBottomPct}%`,
+                    transform: 'translate(-50%, 0)',
+                  }}
+                  className="absolute z-20 flex flex-col items-center"
+                >
+                  <div
+                    style={{
+                      transform: `scale(${draft.playerScale})`,
+                      transformOrigin: 'bottom center',
+                    }}
+                    className="relative flex items-center justify-center"
                   >
-                    <img
-                      src={resolveMediaUrl(asset.url)}
-                      alt={asset.filename}
-                      className="h-14 w-24 rounded object-cover"
+                    <div className="pointer-events-none absolute -bottom-1.5 h-4 w-24 rounded-[50%] bg-black/80 blur-[3px]" />
+                    <Sprite25D
+                      src={getClanSpriteUrl('Assamita')}
+                      fallbackSrc={getClanSpriteUrl('Assamita')}
+                      alt="Jogador Preview"
+                      className={`relative z-10 h-32 sm:h-36 w-auto ${
+                        draft.playerFlipX ? '-scale-x-100' : ''
+                      }`}
                     />
-                    <span className="mt-1 block max-w-[96px] truncate font-mono text-[10px] text-parchment-muted">
-                      {asset.filename}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                  </div>
+                </div>
 
-          {/* SLIDERS DE POSIÇÃO & ESCALA */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-lead bg-charcoal/50 p-3 text-xs">
-            <label className="space-y-1">
-              <span className="flex justify-between">
-                <span>Fundo Y (%)</span>
-                <strong className="text-gold-bright">{draft.backdropTranslateY}%</strong>
-              </span>
-              <input
-                type="range"
-                min={-60}
-                max={40}
-                step={1}
-                value={draft.backdropTranslateY}
-                onChange={(e) => setDraft((p) => ({ ...p, backdropTranslateY: Number(e.target.value) }))}
-                className="w-full"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="flex justify-between">
-                <span>Jogador Altura (%)</span>
-                <strong className="text-gold-bright">{draft.playerBottomPct}%</strong>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={65}
-                step={1}
-                value={draft.playerBottomPct}
-                onChange={(e) => setDraft((p) => ({ ...p, playerBottomPct: Number(e.target.value) }))}
-                className="w-full"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="flex justify-between">
-                <span>Jogador Escala</span>
-                <strong className="text-gold-bright">{draft.playerScale}x</strong>
-              </span>
-              <input
-                type="range"
-                min={0.6}
-                max={2.2}
-                step={0.02}
-                value={draft.playerScale}
-                onChange={(e) => setDraft((p) => ({ ...p, playerScale: Number(e.target.value) }))}
-                className="w-full"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="flex justify-between">
-                <span>Inimigo Altura (%)</span>
-                <strong className="text-gold-bright">{draft.enemyBottomPct}%</strong>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={65}
-                step={1}
-                value={draft.enemyBottomPct}
-                onChange={(e) => setDraft((p) => ({ ...p, enemyBottomPct: Number(e.target.value) }))}
-                className="w-full"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="flex justify-between">
-                <span>Inimigo Escala</span>
-                <strong className="text-gold-bright">{draft.enemyScale}x</strong>
-              </span>
-              <input
-                type="range"
-                min={0.6}
-                max={2.2}
-                step={0.02}
-                value={draft.enemyScale}
-                onChange={(e) => setDraft((p) => ({ ...p, enemyScale: Number(e.target.value) }))}
-                className="w-full"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="flex justify-between">
-                <span>Jogador Esq. (%)</span>
-                <strong className="text-gold-bright">{draft.playerLeftPct}%</strong>
-              </span>
-              <input
-                type="range"
-                min={10}
-                max={48}
-                step={1}
-                value={draft.playerLeftPct}
-                onChange={(e) => setDraft((p) => ({ ...p, playerLeftPct: Number(e.target.value) }))}
-                className="w-full"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="flex justify-between">
-                <span>Inimigo Dir. (%)</span>
-                <strong className="text-gold-bright">{draft.enemyLeftPct}%</strong>
-              </span>
-              <input
-                type="range"
-                min={52}
-                max={90}
-                step={1}
-                value={draft.enemyLeftPct}
-                onChange={(e) => setDraft((p) => ({ ...p, enemyLeftPct: Number(e.target.value) }))}
-                className="w-full"
-              />
-            </label>
+                {/* Inimigo Preview */}
+                <div
+                  style={{
+                    left: `${draft.enemyLeftPct}%`,
+                    bottom: `${draft.enemyBottomPct}%`,
+                    transform: 'translate(-50%, 0)',
+                  }}
+                  className="absolute z-20 flex flex-col items-center"
+                >
+                  <div
+                    style={{
+                      transform: `scale(${draft.enemyScale})`,
+                      transformOrigin: 'bottom center',
+                    }}
+                    className="relative flex items-center justify-center"
+                  >
+                    <div className="pointer-events-none absolute -bottom-1.5 h-4 w-24 rounded-[50%] bg-black/80 blur-[3px]" />
+                    <Sprite25D
+                      src={previewEnemySprite || spriteAssets[0]?.url || getClanSpriteUrl('Gangrel')}
+                      fallbackSrc={getClanSpriteUrl('Gangrel')}
+                      alt="Inimigo Preview"
+                      className={`relative z-10 h-32 sm:h-36 w-auto ${
+                        draft.enemyFlipX ? '-scale-x-100' : ''
+                      }`}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Galeria de Fundos + Upload */}
+              <div className="space-y-2 rounded-xl border border-lead bg-charcoal/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-parchment-muted flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-gold-bright" />
+                    Fundos em /uploads/arenas/ ({arenaAssets.length})
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-gold-antique/50 bg-gold-antique/15 px-3 py-1 text-xs font-semibold text-gold-bright cursor-pointer hover:bg-gold-antique/25">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    {uploadingFolder === 'arenas' ? 'Enviando...' : 'Subir Novo Fundo'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => void handleUploadImage('arenas', e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {arenaAssets.map((asset) => {
+                    const selected = draft.backdropUrl === asset.url;
+                    return (
+                      <button
+                        key={asset.url}
+                        type="button"
+                        onClick={() => setDraft((p) => ({ ...p, backdropUrl: asset.url }))}
+                        className={`shrink-0 rounded-lg border p-1 transition cursor-pointer ${
+                          selected
+                            ? 'border-gold-bright ring-2 ring-gold-bright/50'
+                            : 'border-lead opacity-80 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={resolveMediaUrl(asset.url)}
+                          alt={asset.filename}
+                          className="h-12 w-20 rounded object-cover"
+                        />
+                        <span className="mt-1 block max-w-[80px] truncate font-mono text-[10px] text-parchment-muted">
+                          {asset.filename}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Direita: Dados + Sliders + Botões de Lado (Flip) */}
+            <div className="xl:col-span-5 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold text-parchment-muted">Nome da Arena</span>
+                  <input
+                    type="text"
+                    value={draft.name}
+                    onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
+                    className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-semibold text-parchment-muted">Slug</span>
+                  <input
+                    type="text"
+                    value={slugDraft}
+                    onChange={(e) => setSlugDraft(e.target.value)}
+                    placeholder="gerado-automaticamente"
+                    className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm font-mono text-parchment"
+                  />
+                </label>
+              </div>
+
+              {/* Botões de Lado / Espelhamento */}
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  size="sm"
+                  variant={draft.playerFlipX ? 'gold' : 'outline'}
+                  onClick={() => setDraft((p) => ({ ...p, playerFlipX: !p.playerFlipX }))}
+                >
+                  <FlipHorizontal2 className="h-3.5 w-3.5" />
+                  Jogador: {draft.playerFlipX ? 'Espelhado' : 'Normal'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant={draft.enemyFlipX ? 'gold' : 'outline'}
+                  onClick={() => setDraft((p) => ({ ...p, enemyFlipX: !p.enemyFlipX }))}
+                >
+                  <FlipHorizontal2 className="h-3.5 w-3.5" />
+                  Inimigo: {draft.enemyFlipX ? 'Espelhado' : 'Normal'}
+                </Button>
+              </div>
+
+              {/* Sliders compactos */}
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-lead bg-charcoal/50 p-3 text-xs">
+                <label className="space-y-1 col-span-2">
+                  <span className="flex justify-between">
+                    <span>Altura do Fundo Y</span>
+                    <strong className="text-gold-bright">{draft.backdropTranslateY}%</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={-60}
+                    max={40}
+                    step={1}
+                    value={draft.backdropTranslateY}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, backdropTranslateY: Number(e.target.value) }))
+                    }
+                    className="w-full"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>Jogador Altura</span>
+                    <strong className="text-gold-bright">{draft.playerBottomPct}%</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={65}
+                    step={1}
+                    value={draft.playerBottomPct}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, playerBottomPct: Number(e.target.value) }))
+                    }
+                    className="w-full"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>Inimigo Altura</span>
+                    <strong className="text-gold-bright">{draft.enemyBottomPct}%</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={65}
+                    step={1}
+                    value={draft.enemyBottomPct}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, enemyBottomPct: Number(e.target.value) }))
+                    }
+                    className="w-full"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>Jogador Escala</span>
+                    <strong className="text-gold-bright">{draft.playerScale}x</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={2.2}
+                    step={0.02}
+                    value={draft.playerScale}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, playerScale: Number(e.target.value) }))
+                    }
+                    className="w-full"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>Inimigo Escala</span>
+                    <strong className="text-gold-bright">{draft.enemyScale}x</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={2.2}
+                    step={0.02}
+                    value={draft.enemyScale}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, enemyScale: Number(e.target.value) }))
+                    }
+                    className="w-full"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>Jogador Esq.</span>
+                    <strong className="text-gold-bright">{draft.playerLeftPct}%</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={48}
+                    step={1}
+                    value={draft.playerLeftPct}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, playerLeftPct: Number(e.target.value) }))
+                    }
+                    className="w-full"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>Inimigo Dir.</span>
+                    <strong className="text-gold-bright">{draft.enemyLeftPct}%</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min={52}
+                    max={90}
+                    step={1}
+                    value={draft.enemyLeftPct}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, enemyLeftPct: Number(e.target.value) }))
+                    }
+                    className="w-full"
+                  />
+                </label>
+              </div>
+
+              {/* Testar Sprite no Preview */}
+              <div className="rounded-xl border border-lead bg-charcoal/40 p-3 space-y-2">
+                <span className="text-xs font-semibold text-parchment-muted block">
+                  Testar boneco inimigo no Preview (visual)
+                </span>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {spriteAssets.slice(0, 15).map((sp) => (
+                    <button
+                      key={sp.url}
+                      type="button"
+                      onClick={() => setPreviewEnemySprite(sp.url)}
+                      className={`shrink-0 rounded-lg border p-1 cursor-pointer ${
+                        previewEnemySprite === sp.url
+                          ? 'border-gold-bright bg-gold-antique/15'
+                          : 'border-lead bg-charcoal/80'
+                      }`}
+                    >
+                      <img
+                        src={resolveMediaUrl(sp.url)}
+                        alt={sp.filename}
+                        className="h-10 w-10 object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </Card>
       </div>
+    );
+  }
 
-      {/* BLOCO 2: VINCULAR ARENA A BAIRRO / ETAPA + SPRITES DE NPCS */}
+  // ==================== TELA PRINCIPAL: LISTA DE ARENAS (ESTILO MISSÕES AFK) ====================
+  return (
+    <div className="space-y-6">
+      {feedback && (
+        <div className="rounded-xl border border-gold-antique/50 bg-gold-antique/10 px-4 py-3 text-sm text-gold-bright flex items-center justify-between gap-3">
+          <span>{feedback}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
+
+      {/* BLOCO 1: TABELA DE ARENAS + BOTÃO + NOVA ARENA */}
+      <Card variant="obsidian" className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-lg font-bold uppercase tracking-wider text-gold-bright flex items-center gap-2">
+              <Swords className="h-5 w-5" />
+              Arenas Táticas ({filteredArenas.length})
+            </h2>
+            <p className="text-xs text-parchment-muted">
+              Crie arenas independentes uma única vez e vincule a qualquer Bairro, Missão AFK ou Crônica.
+            </p>
+          </div>
+          <Button variant="blood" size="sm" onClick={openNewArena}>
+            <Plus className="h-4 w-4" />
+            Nova Arena
+          </Button>
+        </div>
+
+        <input
+          type="text"
+          value={arenaSearch}
+          onChange={(e) => setArenaSearch(e.target.value)}
+          placeholder="Buscar arena por nome, slug ou arquivo..."
+          className="w-full max-w-md rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
+        />
+
+        <div className="overflow-x-auto rounded-xl border border-lead">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-charcoal/90 text-[11px] uppercase tracking-wider text-parchment-muted border-b border-lead">
+              <tr>
+                <th className="px-4 py-3">Arena</th>
+                <th className="px-4 py-3">Fundo</th>
+                <th className="px-4 py-3">Calibração</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-lead/70">
+              {filteredArenas.map((arena) => (
+                <tr key={arena.id} className="hover:bg-charcoal/40">
+                  <td className="px-4 py-3">
+                    <div className="font-serif text-sm font-bold text-parchment">{arena.name}</div>
+                    <div className="font-mono text-[11px] text-parchment-muted">{arena.slug}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={resolveMediaUrl(arena.backdropUrl)}
+                        alt={arena.name}
+                        className="h-10 w-16 rounded border border-lead object-cover"
+                      />
+                      <span className="font-mono text-[11px] text-parchment-muted truncate max-w-[180px]">
+                        {arena.backdropUrl}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[11px] text-parchment-muted">
+                    Jog: {arena.playerScale}x · Ini: {arena.enemyScale}x
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge variant={arena.isActive ? 'emerald' : 'muted'}>
+                      {arena.isActive ? 'Ativa' : 'Inativa'}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-2">
+                      <Button size="sm" variant="outline" onClick={() => openEditArena(arena)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Editar
+                      </Button>
+                      <Button size="sm" variant="blood" onClick={() => void handleDeleteArena(arena)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Excluir
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filteredArenas.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-parchment-muted">
+                    Nenhuma arena encontrada. Clique em "+ Nova Arena" para criar.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* BLOCO 2: VÍNCULOS & SPRITES DOS NPCS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Vincular Arena */}
         <Card variant="obsidian" className="p-5 space-y-4">
           <div className="flex items-center gap-2 border-b border-lead pb-3">
             <Link2 className="h-4 w-4 text-gold-bright" />
             <h3 className="font-serif text-sm font-bold uppercase tracking-wider text-gold-bright">
-              Vincular Arena a Bairro ou Etapa de Missão
+              Vincular Arena a Bairro ou Etapa
             </h3>
           </div>
 
@@ -694,7 +828,6 @@ export function ArenasTab() {
           </Button>
         </Card>
 
-        {/* Sprites dos NPCs */}
         <Card variant="obsidian" className="p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-lead pb-3">
             <div className="flex items-center gap-2">
@@ -725,14 +858,7 @@ export function ArenasTab() {
             />
             <select
               value={selectedNpcKey}
-              onChange={(e) => {
-                setSelectedNpcKey(e.target.value);
-                const [sp, id] = e.target.value.split(':');
-                const found = npcs.find((n) => n.species === sp && n.id === id);
-                if (found?.combatSpriteUrl) {
-                  setPreviewEnemySprite(found.combatSpriteUrl);
-                }
-              }}
+              onChange={(e) => setSelectedNpcKey(e.target.value)}
               className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
             >
               <option value="">-- Escolha um NPC --</option>
@@ -753,7 +879,9 @@ export function ArenasTab() {
                   type="button"
                   onClick={() => void handleAssignSpriteToNpc(sp.url)}
                   className={`shrink-0 rounded-lg border bg-charcoal/80 p-1.5 transition cursor-pointer ${
-                    active ? 'border-emerald-400 ring-2 ring-emerald-400/40' : 'border-lead hover:border-gold-antique/60'
+                    active
+                      ? 'border-emerald-400 ring-2 ring-emerald-400/40'
+                      : 'border-lead hover:border-gold-antique/60'
                   }`}
                   title={`Aplicar ${sp.filename} ao NPC selecionado`}
                 >
