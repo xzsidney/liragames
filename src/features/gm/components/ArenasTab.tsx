@@ -111,7 +111,14 @@ export function ArenasTab() {
     setEditingArenaId(arena.id);
     setBindArenaId(arena.id);
     setSlugDraft(arena.slug);
-    setPreviewNpcKeys((prev) => (prev.length > 0 ? prev : ['']));
+    const savedNpcs =
+      arena.npcs && arena.npcs.length > 0
+        ? arena.npcs
+            .slice()
+            .sort((a, b) => a.slotOrder - b.slotOrder)
+            .map((n) => `${n.species}:${n.npcId}`)
+        : [''];
+    setPreviewNpcKeys(savedNpcs);
     setActivePreviewSlot(0);
     setDraft({
       name: arena.name,
@@ -151,11 +158,24 @@ export function ArenasTab() {
       return;
     }
 
+    const npcsPayload = previewNpcKeys
+      .map((key, idx) => {
+        if (!key) return null;
+        const [species, npcId] = key.split(':');
+        if (!species || !npcId) return null;
+        return {
+          slotOrder: idx + 1,
+          species: species as WorldSpeciesType,
+          npcId,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
     try {
       if (editingArenaId) {
         const updated = await updateArena.mutateAsync({
           id: editingArenaId,
-          payload: { ...draft, slug: slugDraft || undefined },
+          payload: { ...draft, slug: slugDraft || undefined, npcs: npcsPayload },
         });
         setBindArenaId(updated.id);
         setFeedback(`Arena "${updated.name}" salva com sucesso!`);
@@ -163,6 +183,7 @@ export function ArenasTab() {
         const created = await createArena.mutateAsync({
           ...draft,
           slug: slugDraft || undefined,
+          npcs: npcsPayload,
         });
         setEditingArenaId(created.id);
         setBindArenaId(created.id);
@@ -625,6 +646,7 @@ export function ArenasTab() {
                       Salve a arena primeiro para vincular a um Bairro ou Etapa.
                     </p>
                   ) : (
+                    <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                       <select
                         value={bindTargetType}
@@ -657,6 +679,22 @@ export function ArenasTab() {
                             ))}
                       </select>
                     </div>
+                    {(() => {
+                      const activeLocs = locationBindings
+                        .filter((l) => l.arenaId === editingArenaId)
+                        .map((l) => l.name);
+                      const activeActs = missionActionBindings
+                        .filter((a) => a.arenaId === editingArenaId)
+                        .map((a) => `${a.DefinitionMissionIdle?.title || 'Missão'} #${a.stepOrder}`);
+                      const allActive = [...activeLocs, ...activeActs];
+                      if (allActive.length === 0) return null;
+                      return (
+                        <div className="text-[10px] text-emerald-300 truncate">
+                          Vinculada em: {allActive.join(' · ')}
+                        </div>
+                      );
+                    })()}
+                    </>
                   )}
                 </div>
               </div>

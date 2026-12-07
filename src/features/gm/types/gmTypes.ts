@@ -26,6 +26,13 @@ export type GmTabKey =
   | 'world-director'
   | 'arenas';
 
+export interface DefinitionArenaNpcItem {
+  id?: string;
+  slotOrder: number;
+  species: WorldSpeciesType;
+  npcId: string;
+}
+
 export interface DefinitionArenaItem {
   id: string;
   slug: string;
@@ -44,6 +51,7 @@ export interface DefinitionArenaItem {
   playerFlipX: boolean;
   enemyFlipX: boolean;
   isActive: boolean;
+  npcs?: DefinitionArenaNpcItem[];
 }
 
 export interface ArenaAssetItem {
