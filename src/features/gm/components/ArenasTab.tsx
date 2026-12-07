@@ -72,7 +72,7 @@ export function ArenasTab() {
   const [editingArenaId, setEditingArenaId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Omit<DefinitionArenaItem, 'id' | 'slug'>>(DEFAULT_ARENA_DRAFT);
   const [slugDraft, setSlugDraft] = useState('');
-  const [previewEnemies, setPreviewEnemies] = useState<(string | null)[]>([null]);
+  const [previewNpcKeys, setPreviewNpcKeys] = useState<string[]>(['']);
   const [activePreviewSlot, setActivePreviewSlot] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [uploadingFolder, setUploadingFolder] = useState<'arenas' | 'sprites' | null>(null);
@@ -83,7 +83,6 @@ export function ArenasTab() {
   const [bindTargetId, setBindTargetId] = useState('');
   const [bindArenaId, setBindArenaId] = useState('');
   const [npcSearch, setNpcSearch] = useState('');
-  const [selectedNpcKey, setSelectedNpcKey] = useState('');
 
   const arenas = arenasQuery.data?.arenas ?? [];
   const locationBindings = arenasQuery.data?.bindings.locations ?? [];
@@ -107,7 +106,7 @@ export function ArenasTab() {
     setEditingArenaId(arena.id);
     setBindArenaId(arena.id);
     setSlugDraft(arena.slug);
-    setPreviewEnemies([null]);
+    setPreviewNpcKeys((prev) => (prev.length > 0 ? prev : ['']));
     setActivePreviewSlot(0);
     setDraft({
       name: arena.name,
@@ -134,7 +133,7 @@ export function ArenasTab() {
     setEditingArenaId(null);
     setBindArenaId('');
     setSlugDraft('');
-    setPreviewEnemies([null]);
+    setPreviewNpcKeys(['']);
     setActivePreviewSlot(0);
     setDraft({ ...DEFAULT_ARENA_DRAFT, name: 'Nova Arena Tática' });
     setFeedback(null);
@@ -196,10 +195,12 @@ export function ArenasTab() {
       await assetsQuery.refetch();
       if (folder === 'arenas') {
         setDraft((prev) => ({ ...prev, backdropUrl: data.url }));
-      } else {
-        setPreviewEnemies((prev) =>
-          prev.map((item, idx) => (idx === activePreviewSlot ? data.url : item)),
-        );
+      } else if (selectedNpc) {
+        await updateNpcSprite.mutateAsync({
+          species: selectedNpc.species as WorldSpeciesType,
+          id: selectedNpc.id,
+          combatSpriteUrl: data.url,
+        });
       }
       setFeedback(`Upload concluído: ${data.url}`);
     } catch (err: any) {
@@ -233,15 +234,17 @@ export function ArenasTab() {
       .slice(0, 80);
   }, [npcs, npcSearch]);
 
+  const activeNpcKey = previewNpcKeys[activePreviewSlot] ?? '';
+
   const selectedNpc = useMemo(() => {
-    if (!selectedNpcKey) return null;
-    const [sp, id] = selectedNpcKey.split(':');
+    if (!activeNpcKey) return null;
+    const [sp, id] = activeNpcKey.split(':');
     return npcs.find((n) => n.species === sp && n.id === id) ?? null;
-  }, [npcs, selectedNpcKey]);
+  }, [npcs, activeNpcKey]);
 
   const handleAssignSpriteToNpc = async (spriteUrl: string | null) => {
     if (!selectedNpc) {
-      setFeedback('Selecione um NPC primeiro para atribuir o sprite.');
+      setFeedback('Escolha um NPC no seletor antes de clicar no sprite para salvar na ficha.');
       return;
     }
     try {
@@ -250,12 +253,7 @@ export function ArenasTab() {
         id: selectedNpc.id,
         combatSpriteUrl: spriteUrl,
       });
-      if (spriteUrl) {
-        setPreviewEnemies((prev) =>
-          prev.map((item, idx) => (idx === activePreviewSlot ? spriteUrl : item)),
-        );
-      }
-      setFeedback(`Sprite atualizado para "${selectedNpc.name}"!`);
+      setFeedback(`Sprite salvo na ficha de "${selectedNpc.name}"!`);
     } catch (err: any) {
       setFeedback(err?.response?.data?.error || 'Erro ao atualizar sprite do NPC.');
     }
@@ -269,75 +267,65 @@ export function ArenasTab() {
       resolveMediaUrl(draft.backdropUrl) || resolveMediaUrl(ARENA_BACKDROP_URL);
 
     return (
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-obsidian/98 p-4 sm:p-6">
-        <div className="mx-auto max-w-7xl space-y-4">
-          {feedback && (
-            <div className="rounded-xl border border-gold-antique/50 bg-gold-antique/10 px-4 py-2.5 text-sm text-gold-bright flex items-center justify-between gap-3">
-              <span>{feedback}</span>
-              <button
-                type="button"
-                onClick={() => setFeedback(null)}
-                className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
-              >
-                Fechar
-              </button>
-            </div>
-          )}
-
-          <Card variant="obsidian" className="p-4 sm:p-5 space-y-4">
-          {/* Barra superior do Editor */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lead pb-3">
-            <div className="flex items-center gap-3">
-              <Button size="sm" variant="outline" onClick={() => setViewMode('LIST')}>
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Voltar à Lista
-              </Button>
-              <div>
-                <h2 className="font-serif text-base font-bold text-gold-bright">
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-obsidian/98 p-2 sm:p-3">
+        <div className="mx-auto max-w-[1440px]">
+          <Card variant="obsidian" className="p-3 sm:p-4 space-y-3">
+            {/* Barra superior do Editor */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-lead pb-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button size="sm" variant="outline" onClick={() => setViewMode('LIST')}>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Voltar à Lista
+                </Button>
+                <h2 className="font-serif text-sm sm:text-base font-bold text-gold-bright">
                   {editingArenaId ? `Editar Arena: ${draft.name || '...'}` : 'Nova Arena Tática'}
                 </h2>
+                {feedback && (
+                  <span className="rounded-lg border border-gold-antique/50 bg-gold-antique/15 px-2.5 py-0.5 text-xs text-gold-bright">
+                    {feedback}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      backdropTranslateY: DEFAULT_ARENA_DRAFT.backdropTranslateY,
+                      floorTranslateY: DEFAULT_ARENA_DRAFT.floorTranslateY,
+                      playerLeftPct: DEFAULT_ARENA_DRAFT.playerLeftPct,
+                      playerBottomPct: DEFAULT_ARENA_DRAFT.playerBottomPct,
+                      playerScale: DEFAULT_ARENA_DRAFT.playerScale,
+                      enemyLeftPct: DEFAULT_ARENA_DRAFT.enemyLeftPct,
+                      enemyBottomPct: DEFAULT_ARENA_DRAFT.enemyBottomPct,
+                      enemyScale: DEFAULT_ARENA_DRAFT.enemyScale,
+                      playerFlipX: DEFAULT_ARENA_DRAFT.playerFlipX,
+                      enemyFlipX: DEFAULT_ARENA_DRAFT.enemyFlipX,
+                    }))
+                  }
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restaurar Padrão
+                </Button>
+                <Button
+                  size="sm"
+                  variant="gold"
+                  onClick={handleSaveArena}
+                  disabled={createArena.isPending || updateArena.isPending}
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Salvar Arena
+                </Button>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    backdropTranslateY: DEFAULT_ARENA_DRAFT.backdropTranslateY,
-                    floorTranslateY: DEFAULT_ARENA_DRAFT.floorTranslateY,
-                    playerLeftPct: DEFAULT_ARENA_DRAFT.playerLeftPct,
-                    playerBottomPct: DEFAULT_ARENA_DRAFT.playerBottomPct,
-                    playerScale: DEFAULT_ARENA_DRAFT.playerScale,
-                    enemyLeftPct: DEFAULT_ARENA_DRAFT.enemyLeftPct,
-                    enemyBottomPct: DEFAULT_ARENA_DRAFT.enemyBottomPct,
-                    enemyScale: DEFAULT_ARENA_DRAFT.enemyScale,
-                    playerFlipX: DEFAULT_ARENA_DRAFT.playerFlipX,
-                    enemyFlipX: DEFAULT_ARENA_DRAFT.enemyFlipX,
-                  }))
-                }
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Restaurar Padrão
-              </Button>
-              <Button
-                size="sm"
-                variant="gold"
-                onClick={handleSaveArena}
-                disabled={createArena.isPending || updateArena.isPending}
-              >
-                <Save className="h-3.5 w-3.5" />
-                Salvar Arena
-              </Button>
-            </div>
-          </div>
 
-          {/* SPLIT HORIZONTAL: PREVIEW FIXO À ESQUERDA + CONTROLES À DIREITA (SEM SCROLL) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            {/* Esquerda: Preview 16:9 + Galeria de Fundos */}
-            <div className="xl:col-span-7 space-y-3">
-              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-gold-antique/40 bg-[#0B0A0D]">
+            {/* SPLIT HORIZONTAL COMPACTO: CABE TUDO NA TELA SEM SCROLL */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
+              {/* Esquerda: Preview 16:9 + Fundos + Vínculo lado a lado */}
+              <div className="xl:col-span-7 space-y-2.5">
+                <div className="relative aspect-video w-full max-h-[47vh] overflow-hidden rounded-xl border border-gold-antique/40 bg-[#0B0A0D]">
                 {(isLayeredPreview || draft.floorUrl) && (
                   <img
                     src={resolvedPreviewFloor}
@@ -388,9 +376,9 @@ export function ArenasTab() {
                   </div>
                 </div>
 
-                {/* Inimigos Preview (1 a 3 NPCs) */}
-                {previewEnemies.map((spritePath, idx) => {
-                  const total = previewEnemies.length;
+                {/* Inimigos Preview (1 a 3 NPCs reais vinculados) */}
+                {previewNpcKeys.map((npcKey, idx) => {
+                  const total = previewNpcKeys.length;
                   const offset =
                     total <= 1
                       ? { leftDelta: 0, bottomDelta: 0, scaleMult: 1, z: 22 }
@@ -402,8 +390,10 @@ export function ArenasTab() {
                   const slotLeft = Math.min(94, Math.max(45, draft.enemyLeftPct + offset.leftDelta));
                   const slotBottom = Math.min(60, Math.max(0, draft.enemyBottomPct + offset.bottomDelta));
                   const slotScale = Number((draft.enemyScale * offset.scaleMult).toFixed(2));
+                  const [sp, id] = npcKey ? npcKey.split(':') : ['', ''];
+                  const npcObj = npcKey ? npcs.find((n) => n.species === sp && n.id === id) : null;
                   const resolvedSprite = resolveMediaUrl(
-                    spritePath ||
+                    npcObj?.combatSpriteUrl ||
                       spriteAssets[idx % Math.max(1, spriteAssets.length)]?.url ||
                       getClanSpriteUrl('Gangrel'),
                   );
@@ -430,7 +420,7 @@ export function ArenasTab() {
                         <Sprite25D
                           src={resolvedSprite}
                           fallbackSrc={getClanSpriteUrl('Gangrel')}
-                          alt={`NPC Preview ${idx + 1}`}
+                          alt={npcObj?.name || `NPC Preview ${idx + 1}`}
                           className={`relative z-10 h-32 sm:h-36 w-auto ${
                             draft.enemyFlipX ? '-scale-x-100' : ''
                           }`}
@@ -441,49 +431,107 @@ export function ArenasTab() {
                 })}
               </div>
 
-              {/* Galeria de Fundos + Upload */}
-              <div className="space-y-2 rounded-xl border border-lead bg-charcoal/40 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-parchment-muted flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-gold-bright" />
-                    Fundos em /uploads/arenas/ ({arenaAssets.length})
-                  </span>
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-gold-antique/50 bg-gold-antique/15 px-3 py-1 text-xs font-semibold text-gold-bright cursor-pointer hover:bg-gold-antique/25">
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    {uploadingFolder === 'arenas' ? 'Enviando...' : 'Subir Novo Fundo'}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      onChange={(e) => void handleUploadImage('arenas', e.target.files?.[0])}
-                    />
-                  </label>
+              {/* Abaixo do Preview: Fundos + Vincular Arena lado a lado */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div className="space-y-1.5 rounded-xl border border-lead bg-charcoal/40 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-parchment-muted flex items-center gap-1">
+                      <Layers className="h-3.5 w-3.5 text-gold-bright" />
+                      Fundos ({arenaAssets.length})
+                    </span>
+                    <label className="inline-flex items-center gap-1 rounded-lg border border-gold-antique/50 bg-gold-antique/15 px-2 py-0.5 text-[11px] font-semibold text-gold-bright cursor-pointer hover:bg-gold-antique/25">
+                      <ImagePlus className="h-3 w-3" />
+                      {uploadingFolder === 'arenas' ? 'Enviando...' : 'Subir Fundo'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => void handleUploadImage('arenas', e.target.files?.[0])}
+                      />
+                    </label>
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                    {arenaAssets.map((asset) => {
+                      const selected = draft.backdropUrl === asset.url;
+                      return (
+                        <button
+                          key={asset.url}
+                          type="button"
+                          onClick={() => setDraft((p) => ({ ...p, backdropUrl: asset.url }))}
+                          className={`shrink-0 rounded-lg border p-0.5 transition cursor-pointer ${
+                            selected
+                              ? 'border-gold-bright ring-1 ring-gold-bright/60'
+                              : 'border-lead opacity-80 hover:opacity-100'
+                          }`}
+                          title={asset.filename}
+                        >
+                          <img
+                            src={resolveMediaUrl(asset.url)}
+                            alt={asset.filename}
+                            className="h-11 w-16 rounded object-cover"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {arenaAssets.map((asset) => {
-                    const selected = draft.backdropUrl === asset.url;
-                    return (
-                      <button
-                        key={asset.url}
-                        type="button"
-                        onClick={() => setDraft((p) => ({ ...p, backdropUrl: asset.url }))}
-                        className={`shrink-0 rounded-lg border p-1 transition cursor-pointer ${
-                          selected
-                            ? 'border-gold-bright ring-2 ring-gold-bright/50'
-                            : 'border-lead opacity-80 hover:opacity-100'
-                        }`}
+
+                {/* Vincular Arena a Bairro ou Etapa */}
+                <div className="space-y-1.5 rounded-xl border border-lead bg-charcoal/40 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-gold-bright flex items-center gap-1">
+                      <Link2 className="h-3.5 w-3.5" />
+                      Vincular Arena a Bairro / Etapa
+                    </span>
+                    <Button
+                      variant="gold"
+                      size="sm"
+                      onClick={handleBindTarget}
+                      disabled={bindArena.isPending || !editingArenaId}
+                    >
+                      <Check className="h-3 w-3" />
+                      Vincular
+                    </Button>
+                  </div>
+
+                  {!editingArenaId ? (
+                    <p className="text-[11px] text-amber-200/90 py-1">
+                      Salve a arena primeiro para vincular a um Bairro ou Etapa.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                      <select
+                        value={bindTargetType}
+                        onChange={(e) => {
+                          setBindTargetType(e.target.value as 'LOCATION' | 'MISSION_ACTION');
+                          setBindTargetId('');
+                        }}
+                        className="w-full rounded-lg border border-lead bg-charcoal px-2 py-1.5 text-xs text-parchment"
                       >
-                        <img
-                          src={resolveMediaUrl(asset.url)}
-                          alt={asset.filename}
-                          className="h-12 w-20 rounded object-cover"
-                        />
-                        <span className="mt-1 block max-w-[80px] truncate font-mono text-[10px] text-parchment-muted">
-                          {asset.filename}
-                        </span>
-                      </button>
-                    );
-                  })}
+                        <option value="LOCATION">Bairro (Padrão)</option>
+                        <option value="MISSION_ACTION">Etapa de Missão</option>
+                      </select>
+                      <select
+                        value={bindTargetId}
+                        onChange={(e) => setBindTargetId(e.target.value)}
+                        className="w-full rounded-lg border border-lead bg-charcoal px-2 py-1.5 text-xs text-parchment"
+                      >
+                        <option value="">-- Selecione --</option>
+                        {bindTargetType === 'LOCATION'
+                          ? locationBindings.map((loc) => (
+                              <option key={loc.id} value={loc.id}>
+                                {loc.name} {loc.arenaId === editingArenaId ? '✓' : ''}
+                              </option>
+                            ))
+                          : missionActionBindings.map((act) => (
+                              <option key={act.id} value={act.id}>
+                                {act.DefinitionMissionIdle?.title || 'Missão'} → #{act.stepOrder} {act.name}{' '}
+                                {act.arenaId === editingArenaId ? '✓' : ''}
+                              </option>
+                            ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -658,278 +706,155 @@ export function ArenasTab() {
                 </label>
               </div>
 
-              {/* NPCs na Arena (Preview multi-NPC) */}
-              <div className="rounded-xl border border-lead bg-charcoal/40 p-3 space-y-2.5">
+              {/* UNIFICADO: NPCs na Arena + Vincular Sprite à Ficha do NPC */}
+              <div className="rounded-xl border border-lead bg-charcoal/40 p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-parchment-muted">
-                    NPCs na Arena — Preview ({previewEnemies.length}/3)
+                  <span className="text-[11px] font-semibold text-gold-bright flex items-center gap-1.5">
+                    <UserCheck className="h-3.5 w-3.5" />
+                    NPCs na Arena & Sprite da Ficha ({previewNpcKeys.length}/3)
                   </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={previewEnemies.length >= 3}
-                    onClick={() => {
-                      const nextIdx = previewEnemies.length;
-                      const defaultSprite =
-                        spriteAssets[nextIdx % Math.max(1, spriteAssets.length)]?.url ?? null;
-                      setPreviewEnemies((prev) => [...prev, defaultSprite]);
-                      setActivePreviewSlot(nextIdx);
-                    }}
-                  >
-                    <Plus className="h-3 w-3" />
-                    Adicionar NPC
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <label className="inline-flex items-center gap-1 rounded-lg border border-gold-antique/50 bg-gold-antique/15 px-2 py-0.5 text-[11px] font-semibold text-gold-bright cursor-pointer">
+                      <ImagePlus className="h-3 w-3" />
+                      {uploadingFolder === 'sprites' ? 'Enviando...' : 'Subir Sprite'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => void handleUploadImage('sprites', e.target.files?.[0])}
+                      />
+                    </label>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={previewNpcKeys.length >= 3}
+                      onClick={() => {
+                        const nextIdx = previewNpcKeys.length;
+                        setPreviewNpcKeys((prev) => [...prev, '']);
+                        setActivePreviewSlot(nextIdx);
+                      }}
+                    >
+                      <Plus className="h-3 w-3" />
+                      Adicionar NPC
+                    </Button>
+                  </div>
                 </div>
 
+                {/* Slots de NPCs na cena */}
                 <div className="flex flex-wrap gap-1.5">
-                  {previewEnemies.map((_, idx) => (
-                    <div
-                      key={`slot-tab-${idx}`}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
-                        activePreviewSlot === idx
-                          ? 'border-gold-bright bg-gold-antique/20 text-gold-bright'
-                          : 'border-lead bg-charcoal text-parchment-muted'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setActivePreviewSlot(idx)}
-                        className="cursor-pointer"
+                  {previewNpcKeys.map((k, idx) => {
+                    const [sp, id] = k ? k.split(':') : ['', ''];
+                    const npcItem = k ? npcs.find((n) => n.species === sp && n.id === id) : null;
+                    return (
+                      <div
+                        key={`slot-tab-${idx}`}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${
+                          activePreviewSlot === idx
+                            ? 'border-gold-bright bg-gold-antique/20 text-gold-bright'
+                            : 'border-lead bg-charcoal text-parchment-muted'
+                        }`}
                       >
-                        NPC {idx + 1}
-                      </button>
-                      {previewEnemies.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setPreviewEnemies((prev) => prev.filter((__, i) => i !== idx));
-                            setActivePreviewSlot((cur) => Math.max(0, Math.min(cur, previewEnemies.length - 2)));
-                          }}
-                          className="ml-1 text-red-400 hover:text-red-300 cursor-pointer"
-                          title="Remover NPC da cena"
+                          onClick={() => setActivePreviewSlot(idx)}
+                          className="cursor-pointer truncate max-w-[120px]"
                         >
-                          ×
+                          {npcItem ? npcItem.name : `NPC ${idx + 1}`}
                         </button>
-                      )}
-                    </div>
-                  ))}
+                        {previewNpcKeys.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewNpcKeys((prev) => prev.filter((__, i) => i !== idx));
+                              setActivePreviewSlot((cur) =>
+                                Math.max(0, Math.min(cur, previewNpcKeys.length - 2)),
+                              );
+                            }}
+                            className="ml-0.5 text-red-400 hover:text-red-300 cursor-pointer"
+                            title="Remover NPC da cena"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {spriteAssets.slice(0, 20).map((sp) => (
-                    <button
-                      key={sp.url}
-                      type="button"
-                      onClick={() =>
-                        setPreviewEnemies((prev) =>
-                          prev.map((item, idx) => (idx === activePreviewSlot ? sp.url : item)),
-                        )
-                      }
-                      className={`shrink-0 rounded-lg border p-1 cursor-pointer ${
-                        previewEnemies[activePreviewSlot] === sp.url
-                          ? 'border-gold-bright bg-gold-antique/15'
-                          : 'border-lead bg-charcoal/80'
-                      }`}
-                    >
-                      <img
-                        src={resolveMediaUrl(sp.url)}
-                        alt={sp.filename}
-                        onError={(e) => {
-                          const btn = e.currentTarget.closest('button');
-                          if (btn) btn.style.display = 'none';
-                        }}
-                        className="h-10 w-10 object-contain"
-                      />
-                    </button>
-                  ))}
+                {/* Busca + Seleção da Ficha do NPC para o Slot Ativo */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                  <input
+                    type="text"
+                    value={npcSearch}
+                    onChange={(e) => setNpcSearch(e.target.value)}
+                    placeholder="Buscar NPC (ex.: Maicon, Beto)..."
+                    className="w-full rounded-lg border border-lead bg-charcoal px-2.5 py-1.5 text-xs text-parchment"
+                  />
+                  <select
+                    value={activeNpcKey}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPreviewNpcKeys((prev) =>
+                        prev.map((item, idx) => (idx === activePreviewSlot ? val : item)),
+                      );
+                    }}
+                    className="w-full rounded-lg border border-lead bg-charcoal px-2.5 py-1.5 text-xs text-parchment"
+                  >
+                    <option value="">-- Escolha um NPC --</option>
+                    {filteredNpcs.map((n) => (
+                      <option key={`${n.species}:${n.id}`} value={`${n.species}:${n.id}`}>
+                        [{n.species}] {n.name} {n.combatSpriteUrl ? '✓' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedNpc && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-gold-antique/30 bg-charcoal/60 px-2.5 py-1 text-[11px]">
+                    <span className="truncate text-gold-bright font-semibold">{selectedNpc.name}</span>
+                    <span className="text-emerald-300 shrink-0">
+                      Clique no boneco abaixo para salvar na ficha
+                    </span>
+                  </div>
+                )}
+
+                {/* Galeria única que salva direto na ficha do NPC selecionado */}
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {spriteAssets.map((sp) => {
+                    const active = selectedNpc?.combatSpriteUrl === sp.url;
+                    return (
+                      <button
+                        key={sp.url}
+                        type="button"
+                        onClick={() => void handleAssignSpriteToNpc(sp.url)}
+                        className={`shrink-0 rounded-lg border bg-charcoal/80 p-1 transition cursor-pointer ${
+                          active
+                            ? 'border-emerald-400 ring-2 ring-emerald-400/50'
+                            : 'border-lead hover:border-gold-antique/60'
+                        }`}
+                        title={
+                          selectedNpc
+                            ? `Salvar ${sp.filename} na ficha de ${selectedNpc.name}`
+                            : 'Selecione um NPC acima primeiro'
+                        }
+                      >
+                        <img
+                          src={resolveMediaUrl(sp.url)}
+                          alt={sp.filename}
+                          onError={(e) => {
+                            const btn = e.currentTarget.closest('button');
+                            if (btn) btn.style.display = 'none';
+                          }}
+                          className="h-11 w-11 object-contain"
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
           </div>
-        </Card>
-
-        {/* BLOCO DE VÍNCULO & SPRITES 2.5D DOS NPCS (DENTRO DE CRIAR / EDITAR) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card variant="obsidian" className="p-5 space-y-4">
-            <div className="flex items-center gap-2 border-b border-lead pb-3">
-              <Link2 className="h-4 w-4 text-gold-bright" />
-              <h3 className="font-serif text-sm font-bold uppercase tracking-wider text-gold-bright">
-                Vincular Arena a Bairro ou Etapa
-              </h3>
-            </div>
-
-            {!editingArenaId && (
-              <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                Salve esta nova arena primeiro acima para poder vinculá-la a um Bairro ou Etapa de Missão.
-              </p>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <label className="space-y-1">
-                <span className="font-semibold text-parchment-muted">Onde aplicar</span>
-                <select
-                  value={bindTargetType}
-                  onChange={(e) => {
-                    setBindTargetType(e.target.value as 'LOCATION' | 'MISSION_ACTION');
-                    setBindTargetId('');
-                  }}
-                  className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
-                >
-                  <option value="LOCATION">Bairro (Padrão do Bairro)</option>
-                  <option value="MISSION_ACTION">Etapa de Missão AFK</option>
-                </select>
-              </label>
-
-              <label className="space-y-1">
-                <span className="font-semibold text-parchment-muted">Arena do Catálogo</span>
-                <select
-                  value={bindArenaId}
-                  onChange={(e) => setBindArenaId(e.target.value)}
-                  className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
-                >
-                  <option value="">Sem vínculo (usar padrão)</option>
-                  {arenas.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-parchment-muted">
-                {bindTargetType === 'LOCATION' ? 'Selecione o Bairro' : 'Selecione a Etapa da Missão'}
-              </span>
-              <select
-                value={bindTargetId}
-                onChange={(e) => setBindTargetId(e.target.value)}
-                className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
-              >
-                <option value="">-- Selecione --</option>
-                {bindTargetType === 'LOCATION'
-                  ? locationBindings.map((loc) => (
-                      <option key={loc.id} value={loc.id}>
-                        {loc.name} {loc.arenaId ? '✓' : ''}
-                      </option>
-                    ))
-                  : missionActionBindings.map((act) => (
-                      <option key={act.id} value={act.id}>
-                        {act.DefinitionMissionIdle?.title || 'Missão'} → #{act.stepOrder} {act.name}{' '}
-                        {act.arenaId ? '✓' : ''}
-                      </option>
-                    ))}
-              </select>
-            </label>
-
-            <Button variant="gold" size="sm" onClick={handleBindTarget} disabled={bindArena.isPending}>
-              <Check className="h-3.5 w-3.5" />
-              Salvar Vínculo
-            </Button>
           </Card>
-
-          <Card variant="obsidian" className="p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-lead pb-3">
-              <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-gold-bright" />
-                <h3 className="font-serif text-sm font-bold uppercase tracking-wider text-gold-bright">
-                  Sprites 2.5D dos NPCs ({spriteAssets.length} arquivos)
-                </h3>
-              </div>
-              <label className="inline-flex items-center gap-1.5 rounded-lg border border-gold-antique/50 bg-gold-antique/15 px-2.5 py-1 text-xs font-semibold text-gold-bright cursor-pointer">
-                <ImagePlus className="h-3.5 w-3.5" />
-                {uploadingFolder === 'sprites' ? 'Enviando...' : 'Subir Sprite'}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) => void handleUploadImage('sprites', e.target.files?.[0])}
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <input
-                type="text"
-                value={npcSearch}
-                onChange={(e) => setNpcSearch(e.target.value)}
-                placeholder="Buscar personagem (ex.: Maicon, Cleber, Sargento)..."
-                className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
-              />
-              <select
-                value={selectedNpcKey}
-                onChange={(e) => setSelectedNpcKey(e.target.value)}
-                className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
-              >
-                <option value="">-- Escolha um NPC / Personagem --</option>
-                {filteredNpcs.map((n) => (
-                  <option key={`${n.species}:${n.id}`} value={`${n.species}:${n.id}`}>
-                    [{n.species}] {n.name} {n.combatSpriteUrl ? '✓' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {selectedNpc && (
-              <div className="flex items-center gap-4 rounded-xl border border-gold-antique/35 bg-charcoal/60 p-3">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-lead bg-obsidian">
-                  {selectedNpc.combatSpriteUrl ? (
-                    <img
-                      src={resolveMediaUrl(selectedNpc.combatSpriteUrl)}
-                      alt={selectedNpc.name}
-                      className="h-18 w-18 object-contain"
-                    />
-                  ) : (
-                    <span className="text-[10px] text-parchment-muted text-center px-1">Sem sprite</span>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="font-serif text-sm font-bold text-gold-bright truncate">
-                    {selectedNpc.name}
-                  </div>
-                  <div className="font-mono text-[11px] text-parchment-muted truncate">
-                    {selectedNpc.combatSpriteUrl || 'Nenhum sprite vinculado ainda'}
-                  </div>
-                  <div className="text-[11px] text-emerald-300">
-                    Clique em qualquer bonequinho abaixo para salvar neste NPC e visualizar no Preview.
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              {spriteAssets.map((sp) => {
-                const active = selectedNpc?.combatSpriteUrl === sp.url;
-                return (
-                  <button
-                    key={sp.url}
-                    type="button"
-                    onClick={() => void handleAssignSpriteToNpc(sp.url)}
-                    className={`shrink-0 rounded-lg border bg-charcoal/80 p-1.5 transition cursor-pointer ${
-                      active
-                        ? 'border-emerald-400 ring-2 ring-emerald-400/40'
-                        : 'border-lead hover:border-gold-antique/60'
-                    }`}
-                    title={`Aplicar ${sp.filename} ao NPC selecionado`}
-                  >
-                    <img
-                      src={resolveMediaUrl(sp.url)}
-                      alt={sp.filename}
-                      onError={(e) => {
-                        const btn = e.currentTarget.closest('button');
-                        if (btn) btn.style.display = 'none';
-                      }}
-                      className="h-16 w-16 object-contain mx-auto"
-                    />
-                    <span className="mt-1 block max-w-[72px] truncate font-mono text-[10px] text-parchment-muted">
-                      {sp.filename}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
-        </div>
         </div>
       </div>
     );
