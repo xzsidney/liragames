@@ -7,17 +7,21 @@ import {
   Layers,
   Link2,
   Pencil,
+  Play,
   Plus,
   RotateCcw,
   Save,
   Swords,
   Trash2,
   UserCheck,
+  X,
 } from 'lucide-react';
+import { ArenaView } from '@/features/combat/components/ArenaView';
 import { Sprite25D } from '@/features/combat/components/Sprite25D';
 import {
   ARENA_BACKDROP_URL,
   ARENA_FLOOR_URL,
+  type CombatStartResponse,
   getClanSpriteUrl,
 } from '@/features/combat/types/combatTypes';
 import {
@@ -74,6 +78,7 @@ export function ArenasTab() {
   const [slugDraft, setSlugDraft] = useState('');
   const [previewNpcKeys, setPreviewNpcKeys] = useState<string[]>(['']);
   const [activePreviewSlot, setActivePreviewSlot] = useState(0);
+  const [testCombatOpen, setTestCombatOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [uploadingFolder, setUploadingFolder] = useState<'arenas' | 'sprites' | null>(null);
 
@@ -259,6 +264,119 @@ export function ArenasTab() {
     }
   };
 
+  const buildTestCombatSession = (): CombatStartResponse => {
+    const enemies = previewNpcKeys.map((key, idx) => {
+      const [sp, id] = key ? key.split(':') : ['', ''];
+      const npc = key ? npcs.find((n) => n.species === sp && n.id === id) : null;
+      return {
+        id: npc?.id || `test-enemy-${idx + 1}`,
+        name: npc?.name || `Oponente de Treino ${idx + 1}`,
+        species: npc?.species || 'VAMPIRE',
+        clan: npc?.species === 'WEREWOLF' ? 'Gangrel' : 'Brujah',
+        level: 2,
+        spriteUrl:
+          npc?.combatSpriteUrl ||
+          spriteAssets[idx % Math.max(1, spriteAssets.length)]?.url ||
+          getClanSpriteUrl('Gangrel'),
+        attributes: { strength: 3, dexterity: 3, stamina: 3, composure: 2, resolve: 2 },
+        abilities: { brawl: 2, melee: 2, athletics: 2 },
+      };
+    });
+
+    return {
+      combatSessionId: `gm-test-${Date.now()}`,
+      contextType: 'TRAINING',
+      contextRefId: editingArenaId || 'preview',
+      backdropUrl: draft.backdropUrl,
+      floorUrl: draft.floorUrl ?? null,
+      arena: {
+        id: editingArenaId || 'preview-arena',
+        slug: slugDraft || 'preview-arena',
+        name: draft.name || 'Arena de Teste',
+        backdropUrl: draft.backdropUrl,
+        floorUrl: draft.floorUrl ?? null,
+        backdropTranslateY: draft.backdropTranslateY,
+        floorTranslateY: draft.floorTranslateY,
+        playerLeftPct: draft.playerLeftPct,
+        playerBottomPct: draft.playerBottomPct,
+        playerScale: draft.playerScale,
+        enemyLeftPct: draft.enemyLeftPct,
+        enemyBottomPct: draft.enemyBottomPct,
+        enemyScale: draft.enemyScale,
+        playerFlipX: draft.playerFlipX,
+        enemyFlipX: draft.enemyFlipX,
+      },
+      player: {
+        id: 'gm-test-player',
+        name: 'Combatente (Teste)',
+        clan: 'Assamita',
+        generation: 11,
+        avatarUrl: null,
+        spriteUrl: getClanSpriteUrl('Assamita'),
+        hunger: 1,
+        healthMax: 7,
+        healthDamageSuperficial: 0,
+        healthDamageAggravated: 0,
+        willpowerMax: 6,
+        willpowerDamageSuperficial: 0,
+        attributes: { strength: 3, dexterity: 4, stamina: 3, composure: 3, resolve: 3 },
+        skills: { brawl: 3, melee: 3, athletics: 3, dodge: 2 },
+        disciplines: { potence: 2, celerity: 2 },
+      },
+      equippedSkills: [
+        {
+          id: 'test-skill-potence',
+          slug: 'golpe-brutal-teste',
+          name: 'Golpe Brutal',
+          description: 'Ataque físico poderoso para testar animações de impacto.',
+          iconKey: 'potence',
+          disciplineSlug: 'Potência',
+          minDisciplineLevel: 1,
+          minAttributeSlug: null,
+          minAttributeLevel: 0,
+          unlockCostXp: 0,
+          attributeSlug: 'strength',
+          skillSlug: 'brawl',
+          targetType: 'SINGLE_ENEMY',
+          cooldownTurns: 0,
+          rouseCost: 1,
+          damageType: 'SUPERFICIAL',
+          baseDamageBonus: 2,
+          atbShift: 0,
+          statusEffect: null,
+          statusDuration: 0,
+          statusValue: null,
+          isBasic: false,
+        },
+        {
+          id: 'test-skill-celerity',
+          slug: 'investida-rapida-teste',
+          name: 'Investida Rápida',
+          description: 'Ataque veloz com Rapidez.',
+          iconKey: 'celerity',
+          disciplineSlug: 'Rapidez',
+          minDisciplineLevel: 1,
+          minAttributeSlug: null,
+          minAttributeLevel: 0,
+          unlockCostXp: 0,
+          attributeSlug: 'dexterity',
+          skillSlug: 'melee',
+          targetType: 'SINGLE_ENEMY',
+          cooldownTurns: 1,
+          rouseCost: 1,
+          damageType: 'SUPERFICIAL',
+          baseDamageBonus: 1,
+          atbShift: 20,
+          statusEffect: 'HASTE',
+          statusDuration: 2,
+          statusValue: null,
+          isBasic: false,
+        },
+      ],
+      enemies,
+    };
+  };
+
   // ==================== TELA ÚNICA DE EDIÇÃO / CRIAÇÃO (SEM SCROLL) ====================
   if (viewMode === 'EDITOR') {
     const isLayeredPreview = draft.backdropUrl.toLowerCase().endsWith('.png');
@@ -287,6 +405,14 @@ export function ArenasTab() {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="blood"
+                  onClick={() => setTestCombatOpen(true)}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Testar Arena
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -856,6 +982,27 @@ export function ArenasTab() {
           </div>
           </Card>
         </div>
+
+        {testCombatOpen && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-3 sm:p-5 backdrop-blur-sm">
+            <div className="relative w-full max-w-6xl space-y-2">
+              <div className="flex items-center justify-between rounded-xl border border-gold-antique/40 bg-obsidian px-4 py-2">
+                <span className="font-serif text-sm font-bold text-gold-bright">
+                  Simulação da Arena: {draft.name || 'Preview'} (sem alterar banco)
+                </span>
+                <Button size="sm" variant="outline" onClick={() => setTestCombatOpen(false)}>
+                  <X className="h-3.5 w-3.5" />
+                  Fechar Teste
+                </Button>
+              </div>
+              <ArenaView
+                session={buildTestCombatSession()}
+                onFinishCombat={() => setTestCombatOpen(false)}
+                onCancel={() => setTestCombatOpen(false)}
+              />
+            </div>
+          </div>
+        )}
       </div>
     );
   }
