@@ -255,21 +255,22 @@ export function ArenasTab() {
       resolveMediaUrl(draft.backdropUrl) || resolveMediaUrl(ARENA_BACKDROP_URL);
 
     return (
-      <div className="space-y-4">
-        {feedback && (
-          <div className="rounded-xl border border-gold-antique/50 bg-gold-antique/10 px-4 py-2.5 text-sm text-gold-bright flex items-center justify-between gap-3">
-            <span>{feedback}</span>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
-            >
-              Fechar
-            </button>
-          </div>
-        )}
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-obsidian/98 p-4 sm:p-6">
+        <div className="mx-auto max-w-7xl space-y-4">
+          {feedback && (
+            <div className="rounded-xl border border-gold-antique/50 bg-gold-antique/10 px-4 py-2.5 text-sm text-gold-bright flex items-center justify-between gap-3">
+              <span>{feedback}</span>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          )}
 
-        <Card variant="obsidian" className="p-4 sm:p-5 space-y-4">
+          <Card variant="obsidian" className="p-4 sm:p-5 space-y-4">
           {/* Barra superior do Editor */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lead pb-3">
             <div className="flex items-center gap-3">
@@ -334,7 +335,11 @@ export function ArenasTab() {
                 <img
                   src={resolvedPreviewBackdrop}
                   alt="Fundo Preview"
-                  style={{ transform: `translateY(${draft.backdropTranslateY}%)` }}
+                  style={{
+                    transform: `translateY(${draft.backdropTranslateY}%) ${
+                      !isLayeredPreview && draft.backdropTranslateY !== 0 ? 'scale(1.28)' : ''
+                    }`,
+                  }}
                   className={`absolute inset-0 h-full w-full object-cover ${
                     isLayeredPreview ? 'object-bottom' : 'object-center'
                   }`}
@@ -635,6 +640,10 @@ export function ArenasTab() {
                       <img
                         src={resolveMediaUrl(sp.url)}
                         alt={sp.filename}
+                        onError={(e) => {
+                          const btn = e.currentTarget.closest('button');
+                          if (btn) btn.style.display = 'none';
+                        }}
                         className="h-10 w-10 object-contain"
                       />
                     </button>
@@ -644,6 +653,7 @@ export function ArenasTab() {
             </div>
           </div>
         </Card>
+        </div>
       </div>
     );
   }
@@ -915,6 +925,10 @@ export function ArenasTab() {
                   <img
                     src={resolveMediaUrl(sp.url)}
                     alt={sp.filename}
+                    onError={(e) => {
+                      const btn = e.currentTarget.closest('button');
+                      if (btn) btn.style.display = 'none';
+                    }}
                     className="h-16 w-16 object-contain mx-auto"
                   />
                   <span className="mt-1 block max-w-[72px] truncate font-mono text-[10px] text-parchment-muted">

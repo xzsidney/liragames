@@ -1105,7 +1105,13 @@ export function ArenaView({
           }}
           style={
             isLayeredBackdrop || arenaCfg
-              ? { transform: `translateY(${activeBackdropTranslateY})` }
+              ? {
+                  transform: `translateY(${activeBackdropTranslateY}) ${
+                    !isLayeredBackdrop && arenaCfg && arenaCfg.backdropTranslateY !== 0
+                      ? 'scale(1.28)'
+                      : ''
+                  }`,
+                }
               : undefined
           }
           className={`absolute inset-0 h-full w-full object-cover ${
