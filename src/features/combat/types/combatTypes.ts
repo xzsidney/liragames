@@ -99,12 +99,29 @@ export interface CombatStartRequest {
   enemiesOverride?: CombatEnemySeed[] | null;
 }
 
+export interface ArenaConfigPayload {
+  id: string;
+  slug: string;
+  name: string;
+  backdropUrl: string;
+  floorUrl?: string | null;
+  backdropTranslateY: number;
+  floorTranslateY: number;
+  playerLeftPct: number;
+  playerBottomPct: number;
+  playerScale: number;
+  enemyLeftPct: number;
+  enemyBottomPct: number;
+  enemyScale: number;
+}
+
 export interface CombatStartResponse {
   combatSessionId: string;
   contextType: CombatContextType;
   contextRefId: string | null;
   floorUrl?: string | null;
   backdropUrl?: string | null;
+  arena?: ArenaConfigPayload | null;
   player: CombatPlayerSheet;
   equippedSkills: CombatSkillDef[];
   enemies: CombatEnemySeed[];

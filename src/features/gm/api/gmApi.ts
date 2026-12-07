@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import httpClient from '@/shared/api/httpClient';
 import type {
+  ArenaAssetsResponse,
   CompendiumEquipmentItem,
   CompendiumLocation,
+  DefinitionArenaItem,
   DefinitionAttributeItem,
   DefinitionClanItem,
   DefinitionDisciplineItem,
   DefinitionSkillItem,
+  GmArenasResponse,
   GmMissionIdle,
   GmOverviewResponse,
   GmPlayerSummary,
@@ -29,6 +32,8 @@ import type {
 export const GM_QUERY_KEYS = {
   overview: ['gm-overview'] as const,
   locations: ['gm-locations'] as const,
+  arenas: ['gm-arenas'] as const,
+  arenaAssets: ['gm-arena-assets'] as const,
   equipments: ['gm-compendium-equipments'] as const,
   populationList: ['gm-population-list'] as const,
   populationDetail: (species?: string, id?: string) =>
@@ -862,6 +867,114 @@ export function useGmRunMaintenanceMutation() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.wdDistricts });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.populationList });
+    },
+  });
+}
+
+// ==================== ARENAS MODULARES & SPRITES ====================
+
+export function useGmArenasQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.arenas,
+    queryFn: async () => {
+      const { data } = await httpClient.get<GmArenasResponse>('/api/gm/arenas');
+      return data;
+    },
+  });
+}
+
+export function useGmArenaAssetsQuery() {
+  return useQuery({
+    queryKey: GM_QUERY_KEYS.arenaAssets,
+    queryFn: async () => {
+      const { data } = await httpClient.get<ArenaAssetsResponse>('/api/gm/arenas/assets');
+      return data;
+    },
+  });
+}
+
+export function useCreateGmArenaMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Partial<DefinitionArenaItem>) => {
+      const { data } = await httpClient.post<DefinitionArenaItem>('/api/gm/arenas', payload);
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.arenas });
+    },
+  });
+}
+
+export function useUpdateGmArenaMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<DefinitionArenaItem>;
+    }) => {
+      const { data } = await httpClient.put<DefinitionArenaItem>(`/api/gm/arenas/${id}`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.arenas });
+    },
+  });
+}
+
+export function useDeleteGmArenaMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await httpClient.delete(`/api/gm/arenas/${id}`);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.arenas });
+    },
+  });
+}
+
+export function useBindGmArenaMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      targetType: 'LOCATION' | 'MISSION_ACTION' | 'STORY_CHOICE';
+      targetId: string;
+      arenaId: string | null;
+    }) => {
+      const { data } = await httpClient.patch('/api/gm/arenas/bind', payload);
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.arenas });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.locations });
+      void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.missions });
+    },
+  });
+}
+
+export function useUpdateNpcCombatSpriteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      species,
+      id,
+      combatSpriteUrl,
+    }: {
+      species: WorldSpeciesType;
+      id: string;
+      combatSpriteUrl: string | null;
+    }) => {
+      const { data } = await httpClient.patch(`/api/gm/arenas/npc/${species}/${id}/sprite`, {
+        combatSpriteUrl,
+      });
+      return data;
+    },
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: GM_QUERY_KEYS.populationList });
     },
   });

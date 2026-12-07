@@ -883,10 +883,37 @@ export function ArenaView({
 
   const [backdropFallback, setBackdropFallback] = useState(false);
 
-  const resolvedFloor = resolveMediaUrl(session.floorUrl) || resolveMediaUrl(ARENA_FLOOR_URL);
+  const arenaCfg = session.arena ?? null;
+  const activePlayerSlot: StageSlot = useMemo(
+    () => ({
+      leftPct: arenaCfg?.playerLeftPct ?? PLAYER_SLOT.leftPct,
+      bottomPct: arenaCfg?.playerBottomPct ?? PLAYER_SLOT.bottomPct,
+      scale: arenaCfg?.playerScale ?? PLAYER_SLOT.scale,
+      zIndex: PLAYER_SLOT.zIndex,
+    }),
+    [arenaCfg],
+  );
+  const activeEnemySingleSlot: StageSlot = useMemo(
+    () => ({
+      leftPct: arenaCfg?.enemyLeftPct ?? ENEMY_SLOT_SINGLE.leftPct,
+      bottomPct: arenaCfg?.enemyBottomPct ?? ENEMY_SLOT_SINGLE.bottomPct,
+      scale: arenaCfg?.enemyScale ?? ENEMY_SLOT_SINGLE.scale,
+      zIndex: ENEMY_SLOT_SINGLE.zIndex,
+    }),
+    [arenaCfg],
+  );
+  const activeBackdropTranslateY = arenaCfg
+    ? `${arenaCfg.backdropTranslateY}%`
+    : ARENA_STAGE_LAYER_OFFSETS.backdropTranslateY;
+  const activeFloorTranslateY = arenaCfg
+    ? `${arenaCfg.floorTranslateY}%`
+    : ARENA_STAGE_LAYER_OFFSETS.floorTranslateY;
+
+  const resolvedFloor =
+    resolveMediaUrl(arenaCfg?.floorUrl ?? session.floorUrl) || resolveMediaUrl(ARENA_FLOOR_URL);
   const resolvedBackdrop = backdropFallback
     ? resolveMediaUrl(ARENA_BACKDROP_URL)
-    : resolveMediaUrl(session.backdropUrl) || resolveMediaUrl(ARENA_BACKDROP_URL);
+    : resolveMediaUrl(arenaCfg?.backdropUrl ?? session.backdropUrl) || resolveMediaUrl(ARENA_BACKDROP_URL);
   const isLayeredBackdrop = resolvedBackdrop.toLowerCase().endsWith('.png');
 
   const isPlayerTurn = activeUnit?.faction === 'player' && !battleOutcome;
@@ -1064,7 +1091,7 @@ export function ArenaView({
           <img
             src={resolvedFloor}
             alt="Chão da Arena Tática V5"
-            style={{ transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.floorTranslateY})` }}
+            style={{ transform: `translateY(${activeFloorTranslateY})` }}
             className={`absolute inset-0 h-full w-full object-cover object-bottom transition-all duration-300 ${
               highContrast ? 'opacity-25 contrast-125 grayscale' : 'opacity-95'
             }`}
@@ -1077,8 +1104,8 @@ export function ArenaView({
             if (!backdropFallback) setBackdropFallback(true);
           }}
           style={
-            isLayeredBackdrop
-              ? { transform: `translateY(${ARENA_STAGE_LAYER_OFFSETS.backdropTranslateY})` }
+            isLayeredBackdrop || arenaCfg
+              ? { transform: `translateY(${activeBackdropTranslateY})` }
               : undefined
           }
           className={`absolute inset-0 h-full w-full object-cover ${
@@ -1147,9 +1174,9 @@ export function ArenaView({
         {/* 2.5D PLAYER SPRITE (Front-Left, HUD Unscaled) */}
         <div
           style={{
-            left: `${PLAYER_SLOT.leftPct}%`,
-            bottom: `${PLAYER_SLOT.bottomPct}%`,
-            zIndex: lungingAction?.actorId === playerUnit.id ? 29 : PLAYER_SLOT.zIndex,
+            left: `${activePlayerSlot.leftPct}%`,
+            bottom: `${activePlayerSlot.bottomPct}%`,
+            zIndex: lungingAction?.actorId === playerUnit.id ? 29 : activePlayerSlot.zIndex,
             transform: `translate(-50%, 0) ${
               lungingAction?.actorId === playerUnit.id
                 ? `translate(${lungingAction.dx}px, ${lungingAction.dy}px)`
@@ -1168,8 +1195,8 @@ export function ArenaView({
 
           <div
             style={{
-              marginTop: `${Math.round((PLAYER_SLOT.scale - 1) * 165)}px`,
-              transform: `scale(${PLAYER_SLOT.scale})`,
+              marginTop: `${Math.round((activePlayerSlot.scale - 1) * 165)}px`,
+              transform: `scale(${activePlayerSlot.scale})`,
               transformOrigin: 'bottom center',
             }}
             className={`relative flex items-center justify-center ${
@@ -1217,7 +1244,7 @@ export function ArenaView({
             .map((f, idx) => (
               <span
                 key={f.id}
-                style={{ top: `${Math.round((PLAYER_SLOT.scale - 1) * 100) - idx * 18}px` }}
+                style={{ top: `${Math.round((activePlayerSlot.scale - 1) * 100) - idx * 18}px` }}
                 className={`pointer-events-none absolute left-1/2 z-30 whitespace-nowrap rounded-md px-2.5 py-0.5 font-mono font-extrabold tracking-wide shadow-[0_4px_12px_rgba(0,0,0,0.95)] animate-arena-float ${
                   largeText ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'
                 } ${
@@ -1239,7 +1266,7 @@ export function ArenaView({
 
         {/* 2.5D ENEMY SPRITES (Back-Right, Depth Scale on Sprite Only) */}
         {enemyUnits.map((enemy, idx) => {
-          const slot = getEnemySlot(idx, enemyUnits.length);
+          const slot = enemyUnits.length <= 1 ? activeEnemySingleSlot : getEnemySlot(idx, enemyUnits.length);
           const isTarget = selectedTargetId === enemy.id;
           const isObfuscated = enemy.statuses.some((s) => s.id === 'OBFUSCATED');
           const isLunging = lungingAction?.actorId === enemy.id;

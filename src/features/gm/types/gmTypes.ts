@@ -23,7 +23,58 @@ export type GmTabKey =
   | 'players'
   | 'missions'
   | 'stories'
-  | 'world-director';
+  | 'world-director'
+  | 'arenas';
+
+export interface DefinitionArenaItem {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string | null;
+  backdropUrl: string;
+  floorUrl?: string | null;
+  backdropTranslateY: number;
+  floorTranslateY: number;
+  playerLeftPct: number;
+  playerBottomPct: number;
+  playerScale: number;
+  enemyLeftPct: number;
+  enemyBottomPct: number;
+  enemyScale: number;
+  isActive: boolean;
+}
+
+export interface ArenaAssetItem {
+  filename: string;
+  url: string;
+}
+
+export interface ArenaAssetsResponse {
+  arenas: ArenaAssetItem[];
+  sprites: ArenaAssetItem[];
+}
+
+export interface GmArenasResponse {
+  arenas: DefinitionArenaItem[];
+  bindings: {
+    locations: Array<{
+      id: string;
+      name: string;
+      arenaId?: string | null;
+      arenaBackdropUrl?: string | null;
+    }>;
+    missionActions: Array<{
+      id: string;
+      missionId: string;
+      stepOrder: number;
+      name: string;
+      triggerCombatOn: string;
+      arenaId?: string | null;
+      arenaBackdropUrl?: string | null;
+      DefinitionMissionIdle?: { id: string; title: string; locationId?: string | null } | null;
+    }>;
+  };
+}
 
 export interface SpeciesMeta {
   species: WorldSpeciesType;
