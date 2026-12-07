@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resolveMediaUrl } from '@/shared/lib/media';
 
 const processedSpriteCache = new Map<string, string>();
 
@@ -142,17 +143,24 @@ interface Sprite25DProps {
 }
 
 export function Sprite25D({ src, fallbackSrc, alt, className = '' }: Sprite25DProps) {
-  const [cutoutUrl, setCutoutUrl] = useState<string>(() => processedSpriteCache.get(src) ?? src);
-  const [isProcessed, setIsProcessed] = useState<boolean>(() => processedSpriteCache.has(src));
+  const resolvedSrc = resolveMediaUrl(src);
+  const resolvedFallbackSrc = fallbackSrc ? resolveMediaUrl(fallbackSrc) : undefined;
+
+  const [cutoutUrl, setCutoutUrl] = useState<string>(
+    () => processedSpriteCache.get(resolvedSrc) ?? resolvedSrc,
+  );
+  const [isProcessed, setIsProcessed] = useState<boolean>(() =>
+    processedSpriteCache.has(resolvedSrc),
+  );
   const [failed, setFailed] = useState<boolean>(false);
 
   useEffect(() => {
     let mounted = true;
     setFailed(false);
-    setCutoutUrl(processedSpriteCache.get(src) ?? src);
-    setIsProcessed(processedSpriteCache.has(src));
+    setCutoutUrl(processedSpriteCache.get(resolvedSrc) ?? resolvedSrc);
+    setIsProcessed(processedSpriteCache.has(resolvedSrc));
 
-    stripBlackBackground(src)
+    stripBlackBackground(resolvedSrc)
       .then((url) => {
         if (mounted) {
           setCutoutUrl(url);
@@ -161,16 +169,16 @@ export function Sprite25D({ src, fallbackSrc, alt, className = '' }: Sprite25DPr
       })
       .catch(() => {
         if (mounted) {
-          setCutoutUrl(src);
+          setCutoutUrl(resolvedSrc);
           setIsProcessed(true);
         }
       });
     return () => {
       mounted = false;
     };
-  }, [src]);
+  }, [resolvedSrc]);
 
-  const activeSrc = failed && fallbackSrc ? fallbackSrc : cutoutUrl;
+  const activeSrc = failed && resolvedFallbackSrc ? resolvedFallbackSrc : cutoutUrl;
   const isNativeAlphaFormat = /\.(png|webp)(\?|$)/i.test(activeSrc);
 
   return (
@@ -180,7 +188,7 @@ export function Sprite25D({ src, fallbackSrc, alt, className = '' }: Sprite25DPr
       referrerPolicy="no-referrer"
       draggable={false}
       onError={() => {
-        if (!failed && fallbackSrc && activeSrc !== fallbackSrc) {
+        if (!failed && resolvedFallbackSrc && activeSrc !== resolvedFallbackSrc) {
           setFailed(true);
           setIsProcessed(true);
         }

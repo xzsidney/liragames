@@ -392,7 +392,9 @@ export function ArenasTab() {
                   >
                     <div className="pointer-events-none absolute -bottom-1.5 h-4 w-24 rounded-[50%] bg-black/80 blur-[3px]" />
                     <Sprite25D
-                      src={previewEnemySprite || spriteAssets[0]?.url || getClanSpriteUrl('Gangrel')}
+                      src={resolveMediaUrl(
+                        previewEnemySprite || spriteAssets[0]?.url || getClanSpriteUrl('Gangrel'),
+                      )}
                       fallbackSrc={getClanSpriteUrl('Gangrel')}
                       alt="Inimigo Preview"
                       className={`relative z-10 h-32 sm:h-36 w-auto ${
