@@ -170,7 +170,7 @@ export default function GmStudioPage() {
           {/* Navegação por Abas */}
           <nav
             aria-label="Módulos do Admin"
-            className="flex flex-nowrap items-center gap-2 overflow-x-auto rounded-xl border border-lead bg-charcoal p-2"
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-lead bg-charcoal p-2"
           >
             {TABS.map((tab) => {
               const Icon = tab.icon;

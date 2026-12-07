@@ -853,7 +853,7 @@ export function ArenasTab() {
               type="text"
               value={npcSearch}
               onChange={(e) => setNpcSearch(e.target.value)}
-              placeholder="Buscar NPC (ex.: Maicon, Cleber, Sargento)..."
+              placeholder="Buscar personagem (ex.: Maicon, Cleber, Sargento)..."
               className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
             />
             <select
@@ -861,7 +861,7 @@ export function ArenasTab() {
               onChange={(e) => setSelectedNpcKey(e.target.value)}
               className="w-full rounded-lg border border-lead bg-charcoal px-3 py-2 text-sm text-parchment"
             >
-              <option value="">-- Escolha um NPC --</option>
+              <option value="">-- Escolha um NPC / Personagem --</option>
               {filteredNpcs.map((n) => (
                 <option key={`${n.species}:${n.id}`} value={`${n.species}:${n.id}`}>
                   [{n.species}] {n.name} {n.combatSpriteUrl ? '✓' : ''}
@@ -869,6 +869,33 @@ export function ArenasTab() {
               ))}
             </select>
           </div>
+
+          {selectedNpc && (
+            <div className="flex items-center gap-4 rounded-xl border border-gold-antique/35 bg-charcoal/60 p-3">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-lead bg-obsidian">
+                {selectedNpc.combatSpriteUrl ? (
+                  <img
+                    src={resolveMediaUrl(selectedNpc.combatSpriteUrl)}
+                    alt={selectedNpc.name}
+                    className="h-18 w-18 object-contain"
+                  />
+                ) : (
+                  <span className="text-[10px] text-parchment-muted text-center px-1">Sem sprite</span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="font-serif text-sm font-bold text-gold-bright truncate">
+                  {selectedNpc.name}
+                </div>
+                <div className="font-mono text-[11px] text-parchment-muted truncate">
+                  {selectedNpc.combatSpriteUrl || 'Nenhum sprite vinculado ainda'}
+                </div>
+                <div className="text-[11px] text-emerald-300">
+                  Clique em qualquer bonequinho abaixo para salvar automaticamente neste personagem.
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex gap-2 overflow-x-auto pb-2">
             {spriteAssets.map((sp) => {
