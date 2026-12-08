@@ -192,63 +192,61 @@ export default function CombatArsenalPage() {
       characterId={characterId}
       activeTab="sheet"
     >
-      <main className="mx-auto w-full max-w-6xl px-4 sm:px-6 pt-24 pb-28 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
+      <div className="w-full space-y-4">
+        {/* Barra Superior Compacta */}
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-antique/30 bg-black/40 p-3.5 sm:p-4">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               to={`/personagem/${characterId}/ficha`}
-              className="inline-flex items-center gap-1.5 text-xs text-parchment-muted hover:text-gold-bright mb-2"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-parchment-muted hover:border-gold-antique/60 hover:text-gold-bright transition-colors"
+              title="Voltar à Ficha"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Voltar à Ficha
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <h1 className="font-decorative text-2xl sm:text-3xl font-bold text-gold-bright flex items-center gap-2.5">
-              <Swords className="h-6 w-6 text-gold-antique" />
-              Arsenal de Combate &amp; Deck V5
-            </h1>
-            <p className="font-lore text-sm text-parchment-muted mt-1">
-              Compre técnicas de Disciplina com XP e equipe até 3 skills para levar às missões (além do Ataque Básico fixo de 1 dano).
-            </p>
+            <div className="min-w-0">
+              <h1 className="font-decorative text-lg sm:text-xl font-bold text-gold-bright flex items-center gap-2 leading-tight truncate">
+                <Swords className="h-5 w-5 shrink-0 text-gold-antique" />
+                <span>Arsenal de Combate &amp; Deck V5</span>
+              </h1>
+              <p className="font-sans text-[11px] text-parchment-muted truncate">
+                Equipe até 3 skills além do Ataque Básico fixo (1 dano).
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-lg border border-gold-antique/40 bg-obsidian-light px-4 py-2 text-right">
-              <span className="block text-[10px] uppercase tracking-wider text-parchment-muted">
-                XP Disponível
-              </span>
-              <span className="font-mono text-lg font-bold text-gold-bright">
-                {xpAvailable} XP
-              </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-gold-antique/40 bg-black/50 px-3 py-1.5 font-mono text-xs">
+              <span className="text-[10px] uppercase tracking-wider text-parchment-muted">XP:</span>
+              <strong className="font-bold text-gold-bright">{xpAvailable} XP</strong>
             </div>
 
             <Button
               variant="gold"
-              size="md"
+              size="sm"
               onClick={handleStartTraining}
               disabled={startCombatMutation.isPending || equippedDeck.length === 0}
             >
               {startCombatMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Swords className="h-4 w-4" />
+                <Swords className="h-3.5 w-3.5" />
               )}
               <span>Testar Deck na Arena 2.5D</span>
             </Button>
           </div>
-        </div>
+        </header>
 
         {banner && (
           <AlertBanner variant={banner.variant}>{banner.message}</AlertBanner>
         )}
 
         {/* Active Deck (1 Fixo + 3 Slots) */}
-        <Card variant="accent" className="p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif text-sm uppercase tracking-[0.18em] text-gold-bright font-bold">
+        <Card variant="accent" className="p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-serif text-xs sm:text-sm uppercase tracking-[0.16em] text-gold-bright font-bold">
               Deck da Arena: Ataque Básico + {equippedDeck.length}/3 Skills
             </h2>
-            <span className="text-xs text-parchment-muted">
+            <span className="text-[11px] text-parchment-muted">
               Se não escolher antes da missão, usa o último deck salvo
             </span>
           </div>
@@ -415,7 +413,7 @@ export default function CombatArsenalPage() {
             ))}
           </div>
         </div>
-      </main>
+      </div>
     </GameShell>
   );
 }
