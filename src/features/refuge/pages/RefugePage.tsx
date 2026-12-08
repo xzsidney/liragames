@@ -1,13 +1,10 @@
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  Building2,
-  Clock,
   HeartPulse,
   Loader2,
-  Moon,
-  ScrollText,
+  Navigation,
   ShieldAlert,
   Stethoscope,
 } from 'lucide-react';
@@ -44,7 +41,6 @@ import { RefugeRadarPanel } from '@/features/refuge/components/RefugeRadarPanel'
 import { RefugeRestModal } from '@/features/refuge/components/RefugeRestModal';
 import { RefugeUpgradeModal } from '@/features/refuge/components/RefugeUpgradeModal';
 import { GameShell } from '@/shared/layout/GameShell';
-import type { TopNavActionItem } from '@/shared/layout/GameTopNav';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button, buttonVariants } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
@@ -55,6 +51,7 @@ type ActiveModal = 'rest' | 'upgrade' | 'operations' | 'mobility' | null;
 export default function RefugePage() {
   const { id: characterId = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [banner, setBanner] = useState<{
@@ -105,6 +102,16 @@ export default function RefugePage() {
     setModalError(null);
     setUpgradeSuccess(null);
   };
+
+  useEffect(() => {
+    const modalParam = searchParams.get('modal');
+    if (modalParam === 'rest' || modalParam === 'upgrade' || modalParam === 'mobility') {
+      openModal(modalParam);
+      const next = new URLSearchParams(searchParams);
+      next.delete('modal');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   if (!characterId || characterQuery.isLoading) {
     return (
@@ -335,64 +342,13 @@ export default function RefugePage() {
     });
   };
 
-  const topActions: TopNavActionItem[] = [
-    ...(isAwayFromHaven
-      ? [
-          {
-            id: 'return-haven',
-            label: 'Retornar ao Refúgio',
-            subtitle: `Voltar para ${havenDistrictName}`,
-            icon: <ArrowLeft className="h-4 w-4 text-amber-300" />,
-            tone: 'gold' as const,
-            onClick: handleReturnToHaven,
-          },
-        ]
-      : []),
-    {
-      id: 'rest',
-      label: 'Descansar',
-      subtitle: isAwayFromHaven ? 'Rouse Check • Retornar' : 'Rouse Check • 20:00',
-      icon: <Moon className="h-4 w-4 text-red-300" />,
-      tone: 'crimson',
-      onClick: () => openModal('rest'),
-    },
-    {
-      id: 'operations',
-      label: 'Operações',
-      subtitle: activeMission
-        ? activeMission.readyToResolve
-          ? 'Recompensa pronta!'
-          : '1 operação em curso'
-        : 'Caçadas & Missões',
-      icon: <Clock className="h-4 w-4 text-cyan-300" />,
-      tone: 'cyan',
-      onClick: handleOpenOperations,
-    },
-    {
-      id: 'upgrade',
-      label: 'Moradia / Upgrades',
-      subtitle: `Seg. ${securityLevel}/5 • Conf. ${luxuryLevel}/5 • Sangue`,
-      icon: <Building2 className="h-4 w-4 text-[#e4bf70]" />,
-      tone: 'gold',
-      onClick: () => openModal('upgrade'),
-    },
-    {
-      id: 'mobility',
-      label: 'Diário & Frota',
-      subtitle: `${activities.length} ${activities.length === 1 ? 'registro' : 'registros'} • Histórico`,
-      icon: <ScrollText className="h-4 w-4 text-[#e4bf70]" />,
-      tone: 'gold',
-      onClick: () => openModal('mobility'),
-    },
-  ];
-
   return (
     <GameShell
       characterId={characterId}
       activeTab="refuge"
       centralFrameScrollable={false}
       centralFrameMaxWidth="max-w-[1100px]"
-      topActions={topActions}
+      onRefugeAction={(action) => openModal(action)}
     >
       {/* Banner de Feedback Flutuante */}
       {banner && (
@@ -416,6 +372,24 @@ export default function RefugePage() {
         isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
         isAwayFromHaven={isAwayFromHaven}
       />
+
+      {/* Aviso quando fora do bairro do Refúgio */}
+      {isAwayFromHaven && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-950/45 px-3.5 py-2 text-xs text-amber-100">
+          <span>
+            Você está em trânsito fora de <strong>{havenDistrictName}</strong>.
+          </span>
+          <Button
+            variant="gold"
+            size="sm"
+            disabled={returnHavenMutation.isPending}
+            onClick={handleReturnToHaven}
+          >
+            <Navigation className="h-3.5 w-3.5" />
+            {returnHavenMutation.isPending ? 'Retornando...' : 'Retornar ao Refúgio'}
+          </Button>
+        </div>
+      )}
 
       {/* Alerta / Ações de Cura quando ferido */}
       {hasAnyWound && (

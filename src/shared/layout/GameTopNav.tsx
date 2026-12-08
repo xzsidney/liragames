@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Building2,
   ChevronDown,
+  Clock,
   Compass,
   FileText,
   Home,
@@ -11,8 +13,11 @@ import {
   Lock,
   LogOut,
   MapPin,
+  Moon,
   Newspaper,
+  ScrollText,
   Sparkles,
+  Swords,
   User,
 } from 'lucide-react';
 import {
@@ -34,6 +39,8 @@ export interface TopNavActionItem {
   onClick: () => void;
 }
 
+export type RefugeModalAction = 'rest' | 'upgrade' | 'mobility';
+
 export interface GameTopNavProps {
   characterId: string;
   characterName?: string | null;
@@ -46,6 +53,8 @@ export interface GameTopNavProps {
   havenZoneSlug?: string | null;
   currentZoneSlug?: string | null;
   isAwayFromHaven?: boolean;
+  hasActiveMission?: boolean;
+  onRefugeAction?: (action: RefugeModalAction) => void;
   actions?: TopNavActionItem[];
 }
 
@@ -61,6 +70,8 @@ export function GameTopNav({
   havenZoneSlug,
   currentZoneSlug,
   isAwayFromHaven = false,
+  hasActiveMission = false,
+  onRefugeAction,
   actions = [],
 }: GameTopNavProps) {
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -114,25 +125,62 @@ export function GameTopNav({
     navigate(to);
   };
 
+  const triggerRefugeAction = (action: RefugeModalAction) => {
+    if (onRefugeAction) {
+      onRefugeAction(action);
+      return;
+    }
+    handleNavigate(`/personagem/${characterId}?modal=${action}`);
+  };
+
   const defaultActions: TopNavActionItem[] =
     actions.length > 0
       ? actions
       : [
           {
+            id: 'rest',
+            label: 'Descansar',
+            subtitle: isAwayFromHaven ? 'Rouse Check • Retornar' : 'Rouse Check • 20:00',
+            icon: <Moon className="h-4 w-4 text-red-300" />,
+            tone: 'crimson',
+            onClick: () => triggerRefugeAction('rest'),
+          },
+          {
             id: 'operations',
-            label: 'Operações & Caçadas',
-            subtitle: 'Quadro tático do Refúgio',
-            icon: <Compass className="h-4 w-4 text-cyan-300" />,
+            label: 'Operações',
+            subtitle: hasActiveMission ? 'Acompanhar operação ativa' : 'Caçadas & Missões',
+            icon: <Clock className="h-4 w-4 text-cyan-300" />,
             tone: 'cyan',
-            onClick: () => handleNavigate(`/personagem/${characterId}/operacoes`),
+            onClick: () =>
+              handleNavigate(
+                hasActiveMission
+                  ? `/personagem/${characterId}/missao-ativa`
+                  : `/personagem/${characterId}/operacoes`,
+              ),
           },
           {
             id: 'arsenal',
             label: 'Arsenal de Combate',
             subtitle: 'Deck V5 & Disciplinas',
-            icon: <Sparkles className="h-4 w-4 text-amber-300" />,
+            icon: <Swords className="h-4 w-4 text-amber-300" />,
             tone: 'gold',
             onClick: () => handleNavigate(`/personagem/${characterId}/arsenal`),
+          },
+          {
+            id: 'upgrade',
+            label: 'Moradia / Upgrades',
+            subtitle: 'Estrutura, Geladeira & Lacaios',
+            icon: <Building2 className="h-4 w-4 text-[#e4bf70]" />,
+            tone: 'gold',
+            onClick: () => triggerRefugeAction('upgrade'),
+          },
+          {
+            id: 'mobility',
+            label: 'Diário & Frota',
+            subtitle: 'Histórico & Garagem',
+            icon: <ScrollText className="h-4 w-4 text-[#e4bf70]" />,
+            tone: 'gold',
+            onClick: () => triggerRefugeAction('mobility'),
           },
         ];
 

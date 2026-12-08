@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  useActiveMissionQuery,
   useCharacterDetailQuery,
   useNightStatusQuery,
   useRadarLocationsQuery,
@@ -11,7 +12,11 @@ import {
 } from '@/features/character/model/refugeVisuals';
 import type { GameShellTab } from '@/shared/layout/GameBottomNav';
 import { GameCentralFrame } from '@/shared/layout/GameCentralFrame';
-import { GameTopNav, type TopNavActionItem } from '@/shared/layout/GameTopNav';
+import {
+  GameTopNav,
+  type RefugeModalAction,
+  type TopNavActionItem,
+} from '@/shared/layout/GameTopNav';
 import { useUiPreferencesStore } from '@/stores/uiPreferencesStore';
 
 export interface GameShellProps {
@@ -23,6 +28,7 @@ export interface GameShellProps {
   useCentralFrame?: boolean;
   centralFrameScrollable?: boolean;
   centralFrameMaxWidth?: string;
+  onRefugeAction?: (action: RefugeModalAction) => void;
   topActions?: TopNavActionItem[];
   children: ReactNode;
 }
@@ -35,12 +41,14 @@ export function GameShell({
   useCentralFrame = true,
   centralFrameScrollable = true,
   centralFrameMaxWidth = 'max-w-[1160px]',
+  onRefugeAction,
   topActions,
   children,
 }: GameShellProps) {
   const { data: character } = useCharacterDetailQuery(characterId);
   const { data: nightStatus } = useNightStatusQuery(characterId);
   const { data: zones = [] } = useRadarLocationsQuery(characterId);
+  const { data: activeMission } = useActiveMissionQuery(characterId);
 
   const sceneOverrideId = useUiPreferencesStore(
     (s) => s.refugeSceneOverrides[characterId] ?? null,
@@ -95,6 +103,8 @@ export function GameShell({
           havenZoneSlug={havenContext?.zoneSlug ?? null}
           currentZoneSlug={currentZoneSlug}
           isAwayFromHaven={isAwayFromHaven}
+          hasActiveMission={Boolean(activeMission)}
+          onRefugeAction={onRefugeAction}
           actions={topActions}
         />
       )}
