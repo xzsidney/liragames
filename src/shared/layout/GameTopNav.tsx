@@ -169,7 +169,7 @@ export function GameTopNav({
         {/* Centro: Abas Principais + Ações Dropdown + Saída */}
         <nav
           aria-label="Navegação Principal do Personagem"
-          className="flex items-center justify-center overflow-x-auto no-scrollbar"
+          className="flex items-center justify-center overflow-visible"
         >
           <Link
             to={havenTarget}
@@ -212,7 +212,7 @@ export function GameTopNav({
             </button>
 
             {actionsOpen && (
-              <div className="hud-surface fixed sm:absolute left-1/2 -translate-x-1/2 top-[68px] w-[min(300px,calc(100vw-24px))] rounded-xl p-2.5 space-y-1.5 z-50">
+              <div className="hud-surface absolute left-1/2 -translate-x-1/2 top-[68px] w-[min(300px,calc(100vw-24px))] rounded-xl p-2.5 space-y-1.5 z-[70]">
                 <div className="px-2 pb-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#d6b267] border-b border-white/10">
                   Comandos do Refúgio
                 </div>
@@ -274,7 +274,7 @@ export function GameTopNav({
             </button>
 
             {mapMenuOpen && (
-              <div className="hud-surface fixed sm:absolute left-1/2 -translate-x-1/2 top-[68px] w-[min(320px,calc(100vw-24px))] rounded-xl p-2.5 space-y-1.5 z-50">
+              <div className="hud-surface absolute left-1/2 -translate-x-1/2 top-[68px] w-[min(320px,calc(100vw-24px))] rounded-xl p-2.5 space-y-1.5 z-[70]">
                 <div className="px-2 pb-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#d6b267] border-b border-white/10">
                   Navegação de Nocturna
                 </div>

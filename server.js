@@ -19,6 +19,11 @@ app.use(
   }),
 );
 
+// Assets não encontrados não devem cair no fallback HTML (evita erro de MIME type em deploys)
+app.use('/assets', (_req, res) => {
+  res.status(404).end();
+});
+
 // Demais arquivos estáticos da pasta dist (imagens, favicons, etc.) sem index automático
 app.use(
   express.static(distDir, {

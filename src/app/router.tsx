@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import {
   CharacterSetupGuard,
@@ -7,25 +7,49 @@ import {
   RoleRoute,
 } from '@/features/auth/components/RouteGuards';
 
-const HomePage = lazy(() => import('@/features/home/pages/HomePage'));
-const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
-const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
-const PlayEntryPage = lazy(() => import('@/features/auth/pages/PlayEntryPage'));
-const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
-const VampireRosterPage = lazy(() => import('@/features/vampire/pages/VampireRosterPage'));
-const CreateVampirePage = lazy(() => import('@/features/character-creation/pages/CreateVampirePage'));
-const RefugeSetupPage = lazy(() => import('@/features/refuge/pages/RefugeSetupPage'));
-const RefugePage = lazy(() => import('@/features/refuge/pages/RefugePage'));
-const MacroMapPage = lazy(() => import('@/features/map/pages/MacroMapPage'));
-const ZoneMapPage = lazy(() => import('@/features/map/pages/ZoneMapPage'));
-const CharacterSheetPage = lazy(() => import('@/features/sheet/pages/CharacterSheetPage'));
-const CombatArsenalPage = lazy(() => import('@/features/combat/pages/CombatArsenalPage'));
-const ActiveMissionPage = lazy(() => import('@/features/missions/pages/ActiveMissionPage'));
-const OperationsBoardPage = lazy(() => import('@/features/missions/pages/OperationsBoardPage'));
-const ChroniclesPage = lazy(() => import('@/features/chronicles/pages/ChroniclesPage'));
-const RumorsPage = lazy(() => import('@/features/rumors/pages/RumorsPage'));
-const GmStudioPage = lazy(() => import('@/features/gm/pages/GmStudioPage'));
-const ComingSoonPage = lazy(() => import('@/features/placeholders/ComingSoonPage'));
+const CHUNK_RELOAD_KEY = 'lira_chunk_reloaded_at';
+
+function lazyWithRetry<T extends ComponentType<any>>(
+  importer: () => Promise<{ default: T }>,
+) {
+  return lazy(async () => {
+    try {
+      const mod = await importer();
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      return mod;
+    } catch (error) {
+      const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+      const now = Date.now();
+      // Recarrega automaticamente uma única vez se o hash do chunk mudou após um novo deploy
+      if (now - lastReload > 15_000) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+        window.location.reload();
+        return new Promise<{ default: T }>(() => {});
+      }
+      throw error;
+    }
+  });
+}
+
+const HomePage = lazyWithRetry(() => import('@/features/home/pages/HomePage'));
+const LoginPage = lazyWithRetry(() => import('@/features/auth/pages/LoginPage'));
+const RegisterPage = lazyWithRetry(() => import('@/features/auth/pages/RegisterPage'));
+const PlayEntryPage = lazyWithRetry(() => import('@/features/auth/pages/PlayEntryPage'));
+const DashboardPage = lazyWithRetry(() => import('@/features/dashboard/pages/DashboardPage'));
+const VampireRosterPage = lazyWithRetry(() => import('@/features/vampire/pages/VampireRosterPage'));
+const CreateVampirePage = lazyWithRetry(() => import('@/features/character-creation/pages/CreateVampirePage'));
+const RefugeSetupPage = lazyWithRetry(() => import('@/features/refuge/pages/RefugeSetupPage'));
+const RefugePage = lazyWithRetry(() => import('@/features/refuge/pages/RefugePage'));
+const MacroMapPage = lazyWithRetry(() => import('@/features/map/pages/MacroMapPage'));
+const ZoneMapPage = lazyWithRetry(() => import('@/features/map/pages/ZoneMapPage'));
+const CharacterSheetPage = lazyWithRetry(() => import('@/features/sheet/pages/CharacterSheetPage'));
+const CombatArsenalPage = lazyWithRetry(() => import('@/features/combat/pages/CombatArsenalPage'));
+const ActiveMissionPage = lazyWithRetry(() => import('@/features/missions/pages/ActiveMissionPage'));
+const OperationsBoardPage = lazyWithRetry(() => import('@/features/missions/pages/OperationsBoardPage'));
+const ChroniclesPage = lazyWithRetry(() => import('@/features/chronicles/pages/ChroniclesPage'));
+const RumorsPage = lazyWithRetry(() => import('@/features/rumors/pages/RumorsPage'));
+const GmStudioPage = lazyWithRetry(() => import('@/features/gm/pages/GmStudioPage'));
+const ComingSoonPage = lazyWithRetry(() => import('@/features/placeholders/ComingSoonPage'));
 
 function PageFallback() {
   return (

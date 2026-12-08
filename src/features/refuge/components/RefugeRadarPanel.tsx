@@ -80,8 +80,7 @@ export function RefugeRadarPanel({
           selectedBlipId={selectedId}
           onSelectBlip={handleSelectBlip}
           size="md"
-          showLabels={false}
-          quadrantLabels={null}
+          showLabels={true}
           className="w-72 sm:w-80"
         />
       </div>
