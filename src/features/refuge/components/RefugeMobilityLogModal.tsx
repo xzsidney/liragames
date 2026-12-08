@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ArrowLeft,
   Bike,
   BookOpen,
   Car,
@@ -24,8 +25,6 @@ import type {
 import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
-import { Button } from '@/shared/ui/Button';
-import { Modal } from '@/shared/ui/Modal';
 
 type MobilityLogTab = 'log' | 'garage';
 
@@ -50,19 +49,30 @@ export function RefugeMobilityLogModal({
 }: RefugeMobilityLogModalProps) {
   const [tab, setTab] = useState<MobilityLogTab>('log');
 
+  if (!open) return null;
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Diário Operacional & Garagem"
-      description="Registros reais das suas incursões em Nocturna e prévia da frota de mobilidade."
-      className="max-w-2xl"
-      footer={
-        <Button variant="outline" size="md" onClick={onClose}>
-          Fechar
-        </Button>
-      }
-    >
+    <div className="space-y-4 py-1">
+      {/* Cabeçalho inline padrão Arsenal */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-3">
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-parchment-muted hover:text-gold-bright transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Voltar ao Refúgio
+          </button>
+          <h1 className="font-serif text-xl sm:text-2xl font-bold uppercase tracking-wide text-gold-bright">
+            Diário Operacional &amp; Garagem
+          </h1>
+          <p className="font-sans text-xs text-parchment-muted">
+            Registros reais das suas incursões em Nocturna e prévia da frota de mobilidade.
+          </p>
+        </div>
+      </div>
+
       <div className="space-y-4">
         <div
           role="tablist"
@@ -251,6 +261,6 @@ export function RefugeMobilityLogModal({
           </div>
         )}
       </div>
-    </Modal>
+    </div>
   );
 }

@@ -342,7 +342,8 @@ export default function RefugePage() {
     });
   };
 
-  const isInlineSubview = activeModal === 'rest' || activeModal === 'upgrade';
+  const isInlineSubview =
+    activeModal === 'rest' || activeModal === 'upgrade' || activeModal === 'mobility';
 
   return (
     <GameShell
@@ -396,6 +397,13 @@ export default function RefugePage() {
           hiringRetainerId={hiringRetainerId}
           errorMessage={modalError}
           successMessage={upgradeSuccess}
+        />
+      ) : activeModal === 'mobility' ? (
+        <RefugeMobilityLogModal
+          open
+          onClose={closeModal}
+          activities={activities}
+          isLoadingActivities={activitiesQuery.isLoading}
         />
       ) : (
         <>
@@ -504,13 +512,6 @@ export default function RefugePage() {
         errorMessage={modalError}
         onStartMission={handleStartMission}
         onStartRecon={handleStartRecon}
-      />
-
-      <RefugeMobilityLogModal
-        open={activeModal === 'mobility'}
-        onClose={closeModal}
-        activities={activities}
-        isLoadingActivities={activitiesQuery.isLoading}
       />
     </GameShell>
   );
