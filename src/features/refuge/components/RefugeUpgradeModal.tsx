@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ArrowLeft,
   CheckCircle2,
   Coins,
   Droplets,
@@ -24,7 +25,6 @@ import {
   getHavenAttributeValue,
   REFUGE_ATTRIBUTES_CATALOG,
 } from '@/features/refuge/model/refugeAttributes';
-import { GameSideDrawer } from '@/shared/layout/GameSideDrawer';
 import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
@@ -73,21 +73,34 @@ export function RefugeUpgradeModal({
 }: RefugeUpgradeModalProps) {
   const [tab, setTab] = useState<UpgradeTab>('structure');
 
+  if (!open) return null;
+
   const money = character.money ?? 0;
   const hasMedic = retainers.includes('ret_medic');
 
   return (
-    <GameSideDrawer
-      open={open}
-      onClose={onClose}
-      kicker="Gestão do Santuário"
-      title="Evolução do Refúgio"
-      maxWidthClass="max-w-[580px]"
-    >
+    <div className="space-y-4 py-1">
+      {/* Cabeçalho inline padrão Arsenal */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-3">
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-parchment-muted hover:text-gold-bright transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Voltar ao Refúgio
+          </button>
+          <h1 className="font-serif text-xl sm:text-2xl font-bold uppercase tracking-wide text-gold-bright">
+            Gestão &amp; Evolução do Refúgio
+          </h1>
+          <p className="font-sans text-xs text-parchment-muted">
+            Fortaleça os 7 atributos estruturais, mantenha reservas de Vitae e contrate lacaios especializados.
+          </p>
+        </div>
+      </div>
+
       <div className="space-y-4">
-        <p className="font-sans text-xs text-parchment-muted">
-          Fortaleça os 7 atributos estruturais, mantenha reservas de Vitae e contrate lacaios especializados.
-        </p>
         {/* Barra Saldo + Abas */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-lead pb-3">
           <div
@@ -156,7 +169,7 @@ export function RefugeUpgradeModal({
         {/* ABA 1: ESTRUTURA */}
         {tab === 'structure' && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {REFUGE_ATTRIBUTES_CATALOG.map((attr) => {
                 const level =
                   attr.key === 'security'
@@ -244,7 +257,7 @@ export function RefugeUpgradeModal({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {REFUGE_VISUAL_TIERS.map((tier) => {
                   const unlocked = isRefugeTierUnlocked(tier, securityLevel, luxuryLevel);
                   const isActive = activeVisualTier.id === tier.id;
@@ -469,6 +482,6 @@ export function RefugeUpgradeModal({
           </div>
         )}
       </div>
-    </GameSideDrawer>
+    </div>
   );
 }

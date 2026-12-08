@@ -342,11 +342,13 @@ export default function RefugePage() {
     });
   };
 
+  const isInlineSubview = activeModal === 'rest' || activeModal === 'upgrade';
+
   return (
     <GameShell
       characterId={characterId}
       activeTab="refuge"
-      centralFrameScrollable={false}
+      centralFrameScrollable={isInlineSubview}
       centralFrameMaxWidth="max-w-[1100px]"
       onRefugeAction={(action) => openModal(action)}
     >
@@ -363,121 +365,126 @@ export default function RefugePage() {
         </div>
       )}
 
-      {/* Cabeçalho do Refúgio + Relógio + Tags */}
-      <RefugeHeaderBar
-        visualTier={activeVisualTier}
-        havenDistrictName={havenDistrictName}
-        currentHourFormatted={nightStatus?.currentHourFormatted ?? '20:00'}
-        isDaytime={Boolean(nightStatus?.isDaytime)}
-        isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
-        isAwayFromHaven={isAwayFromHaven}
-      />
-
-      {/* Aviso quando fora do bairro do Refúgio */}
-      {isAwayFromHaven && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-950/45 px-3.5 py-2 text-xs text-amber-100">
-          <span>
-            Você está em trânsito fora de <strong>{havenDistrictName}</strong>.
-          </span>
-          <Button
-            variant="gold"
-            size="sm"
-            disabled={returnHavenMutation.isPending}
-            onClick={handleReturnToHaven}
-          >
-            <Navigation className="h-3.5 w-3.5" />
-            {returnHavenMutation.isPending ? 'Retornando...' : 'Retornar ao Refúgio'}
-          </Button>
-        </div>
-      )}
-
-      {/* Alerta / Ações de Cura quando ferido */}
-      {hasAnyWound && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/55 bg-red-950/60 px-3.5 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-red-100">
-            <HeartPulse className="h-4 w-4 shrink-0 text-red-400" />
-            <span>
-              <strong>{isCriticallyWounded ? 'Vitalidade Esgotada!' : 'Ferimentos:'}</strong>{' '}
-              {character.healthDamageSuperficial ?? 0} Sup · {character.healthDamageAggravated ?? 0} Agrav / {character.healthMax}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="blood"
-              size="sm"
-              disabled={healMutation.isPending}
-              onClick={() => handleHeal('HAVEN_MEND')}
-            >
-              Curar com Vitae
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={healMutation.isPending}
-              onClick={() => handleHeal('CLANDESTINE_MEDIC')}
-            >
-              <Stethoscope className="h-3.5 w-3.5" />
-              Médico (R$ 150)
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Alerta de Operação Ativa */}
-      {activeMission && (
-        <div className="mt-3">
-          <RefugeActiveMissionFloat
-            mission={activeMission}
-            onOpenOperations={handleOpenOperations}
-            onCountdownZero={handleCountdownZero}
-          />
-        </div>
-      )}
-
-      {/* Corpo 2 Colunas: 7 Atributos do Refúgio (Esquerda) + Radar Grande (Direita) */}
-      <div className="my-auto grid w-full grid-cols-1 items-center gap-6 overflow-y-auto py-3 md:grid-cols-[1.25fr_1fr] md:gap-8">
-        <RefugeAttributesList haven={character.Haven} />
-
-        <RefugeRadarPanel
-          characterId={characterId}
-          zones={zones}
-          currentLocationId={currentLocId}
-          havenLocationId={havenLocId}
+      {activeModal === 'rest' ? (
+        <RefugeRestModal
+          open
+          onClose={closeModal}
+          character={character}
+          nightStatus={nightStatus}
+          isAwayFromHaven={isAwayFromHaven}
+          isPending={awakenMutation.isPending}
+          lastResult={lastAwakenResult}
+          errorMessage={modalError}
+          onConfirmAwaken={handleAwakenNewNight}
         />
-      </div>
+      ) : activeModal === 'upgrade' ? (
+        <RefugeUpgradeModal
+          open
+          onClose={closeModal}
+          character={character}
+          securityLevel={securityLevel}
+          luxuryLevel={luxuryLevel}
+          retainers={retainers}
+          activeVisualTier={activeVisualTier}
+          hasSceneOverride={Boolean(sceneOverrideId)}
+          onSelectSceneOverride={(tierId) => setRefugeSceneOverride(characterId, tierId)}
+          onUpgradeHaven={handleUpgradeHaven}
+          onConsumeBloodBag={handleConsumeBloodBag}
+          onHireRetainer={handleHireRetainer}
+          isUpgrading={upgradeHavenMutation.isPending}
+          isConsumingBlood={consumeBloodMutation.isPending}
+          hiringRetainerId={hiringRetainerId}
+          errorMessage={modalError}
+          successMessage={upgradeSuccess}
+        />
+      ) : (
+        <>
+          {/* Cabeçalho do Refúgio + Relógio + Tags */}
+          <RefugeHeaderBar
+            visualTier={activeVisualTier}
+            havenDistrictName={havenDistrictName}
+            currentHourFormatted={nightStatus?.currentHourFormatted ?? '20:00'}
+            isDaytime={Boolean(nightStatus?.isDaytime)}
+            isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
+            isAwayFromHaven={isAwayFromHaven}
+          />
 
-      {/* Modais Operacionais */}
-      <RefugeRestModal
-        open={activeModal === 'rest'}
-        onClose={closeModal}
-        character={character}
-        nightStatus={nightStatus}
-        isAwayFromHaven={isAwayFromHaven}
-        isPending={awakenMutation.isPending}
-        lastResult={lastAwakenResult}
-        errorMessage={modalError}
-        onConfirmAwaken={handleAwakenNewNight}
-      />
+          {/* Aviso quando fora do bairro do Refúgio */}
+          {isAwayFromHaven && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-950/45 px-3.5 py-2 text-xs text-amber-100">
+              <span>
+                Você está em trânsito fora de <strong>{havenDistrictName}</strong>.
+              </span>
+              <Button
+                variant="gold"
+                size="sm"
+                disabled={returnHavenMutation.isPending}
+                onClick={handleReturnToHaven}
+              >
+                <Navigation className="h-3.5 w-3.5" />
+                {returnHavenMutation.isPending ? 'Retornando...' : 'Retornar ao Refúgio'}
+              </Button>
+            </div>
+          )}
 
-      <RefugeUpgradeModal
-        open={activeModal === 'upgrade'}
-        onClose={closeModal}
-        character={character}
-        securityLevel={securityLevel}
-        luxuryLevel={luxuryLevel}
-        retainers={retainers}
-        activeVisualTier={activeVisualTier}
-        hasSceneOverride={Boolean(sceneOverrideId)}
-        onSelectSceneOverride={(tierId) => setRefugeSceneOverride(characterId, tierId)}
-        onUpgradeHaven={handleUpgradeHaven}
-        onConsumeBloodBag={handleConsumeBloodBag}
-        onHireRetainer={handleHireRetainer}
-        isUpgrading={upgradeHavenMutation.isPending}
-        isConsumingBlood={consumeBloodMutation.isPending}
-        hiringRetainerId={hiringRetainerId}
-        errorMessage={modalError}
-        successMessage={upgradeSuccess}
-      />
+          {/* Alerta / Ações de Cura quando ferido */}
+          {hasAnyWound && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/55 bg-red-950/60 px-3.5 py-2.5 text-xs">
+              <div className="flex items-center gap-2 text-red-100">
+                <HeartPulse className="h-4 w-4 shrink-0 text-red-400" />
+                <span>
+                  <strong>{isCriticallyWounded ? 'Vitalidade Esgotada!' : 'Ferimentos:'}</strong>{' '}
+                  {character.healthDamageSuperficial ?? 0} Sup · {character.healthDamageAggravated ?? 0} Agrav / {character.healthMax}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="blood"
+                  size="sm"
+                  disabled={healMutation.isPending}
+                  onClick={() => handleHeal('HAVEN_MEND')}
+                >
+                  Curar com Vitae
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={healMutation.isPending}
+                  onClick={() => handleHeal('CLANDESTINE_MEDIC')}
+                >
+                  <Stethoscope className="h-3.5 w-3.5" />
+                  Médico (R$ 150)
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Alerta de Operação Ativa */}
+          {activeMission && (
+            <div className="mt-3">
+              <RefugeActiveMissionFloat
+                mission={activeMission}
+                onOpenOperations={handleOpenOperations}
+                onCountdownZero={handleCountdownZero}
+              />
+            </div>
+          )}
+
+          {/* Corpo 2 Colunas: 7 Atributos do Refúgio (Esquerda) + Radar Grande (Direita) */}
+          <div className="my-auto grid w-full grid-cols-1 items-center gap-6 overflow-y-auto py-3 md:grid-cols-[1.25fr_1fr] md:gap-8">
+            <RefugeAttributesList haven={character.Haven} />
+
+            <RefugeRadarPanel
+              characterId={characterId}
+              zones={zones}
+              currentLocationId={currentLocId}
+              havenLocationId={havenLocId}
+            />
+          </div>
+        </>
+      )}
+
+      {/* Modal de Operações (fallback) */}
 
       <RefugeOperationsModal
         open={activeModal === 'operations'}
