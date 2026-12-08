@@ -27,12 +27,18 @@ export function GameCentralFrame({
     >
       <section
         className={cn(
-          'hud-surface corner-frame relative w-full h-full rounded-2xl p-4 sm:p-6 flex flex-col min-h-0',
-          scrollable ? 'overflow-y-auto' : 'overflow-hidden',
+          'hud-surface corner-frame relative w-full h-full rounded-2xl flex flex-col min-h-0 overflow-hidden',
           className,
         )}
       >
-        {children}
+        <div
+          className={cn(
+            'flex-1 min-h-0 w-full p-4 sm:p-6 flex flex-col overflow-x-hidden',
+            scrollable ? 'overflow-y-auto' : 'overflow-y-hidden',
+          )}
+        >
+          {children}
+        </div>
       </section>
     </div>
   );
