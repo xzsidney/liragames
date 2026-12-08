@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, MapPin, Navigation, Sparkles, Sun } from 'lucide-react';
+import { AlertTriangle, Droplet, Loader2, MapPin, Navigation, Sparkles, Sun } from 'lucide-react';
 import type { RefugeVisualTier } from '@/features/character/model/refugeVisuals';
 import type { CharacterDetail } from '@/features/character/types/characterDetail';
 import { cn } from '@/shared/lib/cn';
@@ -17,6 +17,7 @@ export interface RefugeInfoCardProps {
   isDaytime: boolean;
   isReturningToHaven: boolean;
   onReturnToHaven: () => void;
+  embedded?: boolean;
   className?: string;
 }
 
@@ -33,9 +34,9 @@ function SegmentedMeter({
 }) {
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between font-sans text-[10px] font-semibold uppercase tracking-wider text-parchment-muted">
+      <div className="mb-1 flex items-center justify-between font-sans text-[11px] font-semibold uppercase tracking-wider text-parchment-warm">
         <span>{label}</span>
-        <strong className="font-mono text-parchment">
+        <strong className="font-mono text-xs text-white">
           {value}/{max}
         </strong>
       </div>
@@ -46,12 +47,12 @@ function SegmentedMeter({
             <span
               key={idx}
               className={cn(
-                'h-1.5 rounded-sm transition-colors',
+                'h-2 rounded-sm transition-colors',
                 active
                   ? tone === 'cyan'
-                    ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.45)]'
-                    : 'bg-gold-bright shadow-[0_0_8px_rgba(240,208,128,0.45)]'
-                  : 'bg-white/10',
+                    ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.5)]'
+                    : 'bg-gold-bright shadow-[0_0_8px_rgba(240,208,128,0.5)]'
+                  : 'bg-white/15',
               )}
             />
           );
@@ -74,6 +75,7 @@ export function RefugeInfoCard({
   isDaytime,
   isReturningToHaven,
   onReturnToHaven,
+  embedded = false,
   className,
 }: RefugeInfoCardProps) {
   const healthMax = Math.max(1, character.healthMax ?? 3);
@@ -97,7 +99,9 @@ export function RefugeInfoCard({
     <section
       aria-label="Resumo do Refúgio e Vitais"
       className={cn(
-        'rounded-2xl border border-gold-antique/35 bg-obsidian/85 p-4 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-3',
+        embedded
+          ? 'space-y-2.5'
+          : 'rounded-2xl border border-gold-antique/35 bg-obsidian/85 p-4 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-3',
         className,
       )}
     >
@@ -105,57 +109,70 @@ export function RefugeInfoCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-gold-antique truncate">
-            SEU REFÚGIO • {havenZoneName.toUpperCase()}
+            {havenZoneName.toUpperCase()} • {character.name} ({character.DefinitionClan?.name ?? 'Sem Clã'})
           </span>
-          <h1 className="mt-0.5 font-decorative text-lg sm:text-xl font-bold leading-snug text-gold-bright">
+          <h1 className="mt-0.5 font-decorative text-lg font-bold leading-tight text-gold-bright truncate">
             {visualTier.name}
           </h1>
-          <p className="mt-0.5 font-sans text-[11px] text-parchment-muted truncate">
-            {character.name} • {character.DefinitionClan?.name ?? 'Sem Clã'}
-          </p>
         </div>
 
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/40 bg-sky-950/60 px-2.5 py-0.5 font-mono text-[10px] font-bold text-sky-200">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/50 bg-sky-950/75 px-2.5 py-0.5 font-mono text-[11px] font-bold text-sky-100">
           <MapPin className="h-3 w-3" aria-hidden="true" />
           {havenDistrictName}
         </span>
       </div>
 
       {/* Barras de Segurança e Conforto */}
-      <div className="grid grid-cols-2 gap-3 pt-1">
+      <div className="grid grid-cols-2 gap-3">
         <SegmentedMeter label="Segurança" value={securityLevel} tone="cyan" />
         <SegmentedMeter label="Conforto" value={luxuryLevel} tone="gold" />
       </div>
 
-      {/* Chips de Vitais V5 */}
-      <div className="flex flex-wrap gap-1.5">
-        <span className="rounded-md border border-lead bg-charcoal/85 px-2 py-1 font-sans text-[11px] text-parchment-muted">
+      {/* Vitais V5 de Alto Contraste */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="rounded-md border border-red-500/45 bg-red-950/60 px-2 py-1 font-sans text-xs text-red-100">
           Vitalidade{' '}
-          <strong className="font-mono text-parchment">
+          <strong className="font-mono text-white">
             {healthRemaining}/{healthMax}
           </strong>
         </span>
-        <span className="rounded-md border border-lead bg-charcoal/85 px-2 py-1 font-sans text-[11px] text-parchment-muted">
+        <span className="rounded-md border border-sky-500/45 bg-sky-950/60 px-2 py-1 font-sans text-xs text-sky-100">
           Vontade{' '}
-          <strong className="font-mono text-parchment">
+          <strong className="font-mono text-white">
             {willpowerRemaining}/{willpowerMax}
           </strong>
         </span>
         <span
+          title={`Fome: ${hunger}/5`}
           className={cn(
-            'rounded-md border px-2 py-1 font-sans text-[11px]',
+            'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-sans text-xs',
             hunger >= 4
-              ? 'border-red-500/60 bg-blood-deep/65 text-red-200'
-              : 'border-lead bg-charcoal/85 text-parchment-muted',
+              ? 'border-red-400 bg-blood-deep/85 text-white'
+              : 'border-white/15 bg-charcoal/95 text-parchment-warm',
           )}
         >
-          Fome <strong className="font-mono text-parchment">{hunger}/5</strong>
+          <span>Fome</span>
+          <span className="inline-flex items-center gap-0.5">
+            {Array.from({ length: 5 }, (_, i) => (
+              <Droplet
+                key={i}
+                className={cn(
+                  'h-3 w-3',
+                  i < hunger
+                    ? 'fill-red-500 text-red-400 drop-shadow-[0_0_4px_rgba(239,68,68,0.85)]'
+                    : 'text-zinc-600',
+                )}
+                aria-hidden="true"
+              />
+            ))}
+          </span>
+          <strong className="font-mono text-white">{hunger}/5</strong>
         </span>
-        <span className="rounded-md border border-lead bg-charcoal/85 px-2 py-1 font-sans text-[11px] text-parchment-muted">
-          Humanidade <strong className="font-mono text-parchment">{humanity}/10</strong>
+        <span className="rounded-md border border-white/15 bg-charcoal/95 px-2 py-1 font-sans text-xs text-parchment-warm">
+          Humanidade <strong className="font-mono text-white">{humanity}/10</strong>
         </span>
-        <span className="inline-flex items-center gap-1 rounded-md border border-gold-antique/35 bg-gold-antique/10 px-2 py-1 font-sans text-[11px] text-gold-bright">
-          <Sparkles className="h-3 w-3" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 rounded-md border border-gold-antique/50 bg-gold-antique/15 px-2 py-1 font-sans text-xs text-gold-bright">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           <strong className="font-mono">{xpAvailable} XP</strong>
         </span>
       </div>

@@ -14,6 +14,7 @@ export interface GameShellProps {
   activeTab: GameShellTab;
   currentZoneSlug?: string | null;
   hideBottomNav?: boolean;
+  compactDesktopNav?: boolean;
   children: ReactNode;
 }
 
@@ -22,6 +23,7 @@ export function GameShell({
   activeTab,
   currentZoneSlug,
   hideBottomNav = false,
+  compactDesktopNav = false,
   children,
 }: GameShellProps) {
   const { data: character, isLoading: loadingChar } = useCharacterDetailQuery(characterId);
@@ -73,6 +75,7 @@ export function GameShell({
           havenZoneSlug={havenContext?.zoneSlug ?? null}
           currentZoneSlug={currentZoneSlug}
           isAwayFromHaven={isAwayFromHaven}
+          compactDesktop={compactDesktopNav}
         />
       )}
     </div>

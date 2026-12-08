@@ -97,10 +97,10 @@ export function RefugeMiniRadarWidget({
 
   return (
     <>
-      {/* Desktop (md+): Painel compacto fixo no canto superior direito */}
+      {/* Desktop (lg+): Painel compacto alinhado à área segura (max-w-[1360px]) */}
       <aside
         aria-label="Mini Radar Tático Nocturna"
-        className="hidden md:block fixed top-16 right-5 z-20 w-[276px] rounded-2xl border border-gold-antique/35 bg-obsidian/85 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.84)] overflow-hidden"
+        className="hidden lg:block fixed top-16 right-4 xl:right-[max(16px,calc((100vw-1360px)/2+16px))] z-20 w-[276px] rounded-2xl border border-gold-antique/40 bg-obsidian/88 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.86)] overflow-hidden"
       >
         <div className="flex items-center justify-between gap-2 border-b border-lead/80 px-3.5 py-2.5">
           <div className="flex items-center gap-2 min-w-0">
@@ -210,8 +210,8 @@ export function RefugeMiniRadarWidget({
         )}
       </aside>
 
-      {/* Mobile (<md): Pílula compacta no canto superior direito que abre o Radar em Modal */}
-      <div className="md:hidden fixed top-16 right-3 z-20">
+      {/* Mobile/Tablet (<lg): Pílula compacta no canto superior direito que abre o Radar em Modal */}
+      <div className="lg:hidden fixed top-16 right-3 z-20">
         <button
           type="button"
           onClick={() => setMobileOpen(true)}

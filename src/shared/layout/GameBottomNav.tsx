@@ -32,6 +32,7 @@ export interface GameBottomNavProps {
   havenZoneSlug?: string | null;
   currentZoneSlug?: string | null;
   isAwayFromHaven?: boolean;
+  compactDesktop?: boolean;
 }
 
 export function GameBottomNav({
@@ -43,6 +44,7 @@ export function GameBottomNav({
   havenZoneSlug,
   currentZoneSlug,
   isAwayFromHaven = false,
+  compactDesktop = false,
 }: GameBottomNavProps) {
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const containerRef = useRef<HTMLElement | null>(null);
@@ -94,9 +96,17 @@ export function GameBottomNav({
     <nav
       ref={containerRef}
       aria-label="Navegação do Personagem"
-      className="fixed bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none sm:pb-3 sm:px-4"
+      className={cn(
+        'fixed bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none sm:pb-3 sm:px-4',
+        compactDesktop && 'lg:pb-5',
+      )}
     >
-      <div className="relative w-full max-w-2xl pointer-events-auto">
+      <div
+        className={cn(
+          'relative w-full max-w-2xl pointer-events-auto',
+          compactDesktop && 'lg:max-w-[430px]',
+        )}
+      >
         {/* Drop-Up Menu do Mapa */}
         <AnimatePresence>
           {mapMenuOpen && (

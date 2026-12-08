@@ -331,7 +331,7 @@ export default function RefugePage() {
   };
 
   return (
-    <GameShell characterId={characterId} activeTab="refuge">
+    <GameShell characterId={characterId} activeTab="refuge" compactDesktopNav>
       {/* Palco Full-Viewport */}
       <RefugeStage imageSrc={activeVisualTier.image} title={activeVisualTier.name} />
 
@@ -399,49 +399,60 @@ export default function RefugePage() {
         havenLocationId={havenLocId}
       />
 
-      {/* Layout Desktop (md+): HUD nos cantos preservando a arte central */}
-      <div className="hidden md:block">
-        <RefugeInfoCard
-          character={character}
-          visualTier={activeVisualTier}
-          securityLevel={securityLevel}
-          luxuryLevel={luxuryLevel}
-          havenDistrictName={havenDistrictName}
-          havenZoneName={havenZoneName}
-          currentDistrictName={currentDistrictName}
-          isAwayFromHaven={isAwayFromHaven}
-          isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
-          isDaytime={Boolean(nightStatus?.isDaytime)}
-          isReturningToHaven={returnHavenMutation.isPending}
-          onReturnToHaven={handleReturnToHaven}
-          className="fixed bottom-24 left-5 z-20 w-[356px]"
-        />
-
-        <div className="fixed bottom-24 right-5 z-20 flex w-[392px] flex-col gap-3">
-          {activeMission && (
-            <RefugeActiveMissionFloat
-              mission={activeMission}
-              onOpenOperations={handleOpenOperations}
-              onCountdownZero={handleCountdownZero}
+      {/* Layout Desktop (lg+): Dock Unificado de Comando (3 Zonas Conectadas na Base) */}
+      <div className="hidden lg:flex fixed inset-x-0 bottom-0 z-20 justify-center px-4 pb-3 pointer-events-none">
+        <div className="pointer-events-auto w-full max-w-[1360px] rounded-2xl border border-gold-antique/40 bg-obsidian/90 backdrop-blur-xl shadow-[0_-16px_48px_rgba(0,0,0,0.9)] px-4 py-3">
+          <div className="grid grid-cols-[minmax(300px,1.1fr)_minmax(430px,auto)_minmax(310px,1fr)] items-end gap-4">
+            {/* Esquerda: Resumo do Refúgio + Vitais */}
+            <RefugeInfoCard
+              character={character}
+              visualTier={activeVisualTier}
+              securityLevel={securityLevel}
+              luxuryLevel={luxuryLevel}
+              havenDistrictName={havenDistrictName}
+              havenZoneName={havenZoneName}
+              currentDistrictName={currentDistrictName}
+              isAwayFromHaven={isAwayFromHaven}
+              isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
+              isDaytime={Boolean(nightStatus?.isDaytime)}
+              isReturningToHaven={returnHavenMutation.isPending}
+              onReturnToHaven={handleReturnToHaven}
+              embedded
+              className="pr-3 border-r border-gold-antique/20"
             />
-          )}
 
-          <RefugeActionDock
-            securityLevel={securityLevel}
-            luxuryLevel={luxuryLevel}
-            activeMission={activeMission}
-            activitiesCount={activities.length}
-            isAwayFromHaven={isAwayFromHaven}
-            onOpenRest={() => openModal('rest')}
-            onOpenUpgrade={() => openModal('upgrade')}
-            onOpenOperations={handleOpenOperations}
-            onOpenMobilityLog={() => openModal('mobility')}
-          />
+            {/* Centro: Missão Ativa (se houver) + Espaço reservado para GameBottomNav */}
+            <div className="flex flex-col items-center justify-end gap-2 min-w-[430px] pb-[64px]">
+              {activeMission && (
+                <RefugeActiveMissionFloat
+                  mission={activeMission}
+                  onOpenOperations={handleOpenOperations}
+                  onCountdownZero={handleCountdownZero}
+                  className="w-full"
+                />
+              )}
+            </div>
+
+            {/* Direita: Grade Tática 2x2 de Ações */}
+            <RefugeActionDock
+              securityLevel={securityLevel}
+              luxuryLevel={luxuryLevel}
+              activeMission={activeMission}
+              activitiesCount={activities.length}
+              isAwayFromHaven={isAwayFromHaven}
+              onOpenRest={() => openModal('rest')}
+              onOpenUpgrade={() => openModal('upgrade')}
+              onOpenOperations={handleOpenOperations}
+              onOpenMobilityLog={() => openModal('mobility')}
+              embedded
+              className="pl-3 border-l border-gold-antique/20"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Layout Mobile (<md): Empilhamento limpo sem sobreposição */}
-      <div className="md:hidden relative z-10 flex min-h-[100dvh] flex-col justify-end gap-3 px-3 pt-28 pb-24">
+      {/* Layout Mobile/Tablet (<lg): Empilhamento limpo sem sobreposição */}
+      <div className="lg:hidden relative z-10 flex min-h-[100dvh] flex-col justify-end gap-3 px-3 pt-28 pb-24">
         {activeMission && (
           <RefugeActiveMissionFloat
             mission={activeMission}

@@ -12,6 +12,7 @@ export interface RefugeActionDockProps {
   onOpenUpgrade: () => void;
   onOpenOperations: () => void;
   onOpenMobilityLog: () => void;
+  embedded?: boolean;
   className?: string;
 }
 
@@ -25,6 +26,7 @@ export function RefugeActionDock({
   onOpenUpgrade,
   onOpenOperations,
   onOpenMobilityLog,
+  embedded = false,
   className,
 }: RefugeActionDockProps) {
   const opsSub = activeMission
@@ -33,31 +35,36 @@ export function RefugeActionDock({
       : '1 operação em curso'
     : 'Caçadas & Missões';
 
+  const cardShadow = embedded
+    ? 'shadow-md'
+    : 'backdrop-blur-md shadow-[0_14px_34px_rgba(0,0,0,0.78)]';
+
   return (
     <section
       aria-label="Ações do Refúgio"
-      className={cn('grid grid-cols-2 gap-2.5', className)}
+      className={cn('grid grid-cols-2 gap-2', className)}
     >
       {/* 1. Descansar / Nova Noite (Primário Carmesim) */}
       <button
         type="button"
         onClick={onOpenRest}
         className={cn(
-          'group flex items-center gap-3 rounded-2xl border p-3.5 text-left backdrop-blur-md transition-all duration-150 cursor-pointer shadow-[0_14px_34px_rgba(0,0,0,0.78)] hover:-translate-y-0.5',
+          'group flex items-center gap-2.5 rounded-xl border p-2.5 sm:p-3 text-left transition-all duration-150 cursor-pointer hover:-translate-y-0.5',
+          cardShadow,
           isAwayFromHaven
-            ? 'border-amber-400/50 bg-charcoal/85 hover:border-amber-300'
-            : 'border-red-400/55 bg-blood/75 hover:bg-blood-hover/85 hover:border-red-300',
+            ? 'border-amber-400/60 bg-charcoal/95 hover:border-amber-300'
+            : 'border-red-400/65 bg-blood/85 hover:bg-blood-hover/95 hover:border-red-300',
         )}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-obsidian/45 text-gold-bright">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-obsidian/55 text-gold-bright">
           <Moon className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="min-w-0">
           <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-white truncate">
             Descansar
           </strong>
-          <small className="mt-0.5 block font-sans text-[11px] text-parchment-warm/85 truncate">
-            {isAwayFromHaven ? 'Rouse Check • Retornar' : 'Rouse Check • 20:00'}
+          <small className="mt-0.5 block font-sans text-[11px] sm:text-xs text-parchment-warm truncate">
+            {isAwayFromHaven ? 'Rouse • Retornar' : 'Rouse • 20:00'}
           </small>
         </span>
       </button>
@@ -66,16 +73,19 @@ export function RefugeActionDock({
       <button
         type="button"
         onClick={onOpenUpgrade}
-        className="group flex items-center gap-3 rounded-2xl border border-gold-antique/40 bg-obsidian/88 p-3.5 text-left backdrop-blur-md transition-all duration-150 cursor-pointer shadow-[0_14px_34px_rgba(0,0,0,0.78)] hover:-translate-y-0.5 hover:border-gold-bright hover:bg-charcoal/95"
+        className={cn(
+          'group flex items-center gap-2.5 rounded-xl border border-gold-antique/45 bg-charcoal/90 p-2.5 sm:p-3 text-left transition-all duration-150 cursor-pointer hover:-translate-y-0.5 hover:border-gold-bright hover:bg-surface',
+          cardShadow,
+        )}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-antique/35 bg-charcoal text-gold-bright">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-antique/40 bg-obsidian text-gold-bright">
           <Building2 className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="min-w-0">
-          <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-parchment truncate">
+          <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-white truncate">
             Moradia
           </strong>
-          <small className="mt-0.5 block font-sans text-[11px] text-parchment-muted truncate">
+          <small className="mt-0.5 block font-sans text-[11px] sm:text-xs text-parchment-warm truncate">
             Seg. {securityLevel}/5 • Conf. {luxuryLevel}/5
           </small>
         </span>
@@ -86,23 +96,24 @@ export function RefugeActionDock({
         type="button"
         onClick={onOpenOperations}
         className={cn(
-          'group flex items-center gap-3 rounded-2xl border bg-obsidian/88 p-3.5 text-left backdrop-blur-md transition-all duration-150 cursor-pointer shadow-[0_14px_34px_rgba(0,0,0,0.78)] hover:-translate-y-0.5 hover:bg-charcoal/95',
+          'group flex items-center gap-2.5 rounded-xl border bg-charcoal/90 p-2.5 sm:p-3 text-left transition-all duration-150 cursor-pointer hover:-translate-y-0.5 hover:bg-surface',
+          cardShadow,
           activeMission
-            ? 'border-cyan-400/55 hover:border-cyan-300'
-            : 'border-gold-antique/40 hover:border-gold-bright',
+            ? 'border-cyan-400/65 hover:border-cyan-300'
+            : 'border-gold-antique/45 hover:border-gold-bright',
         )}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-500/35 bg-charcoal text-cyan-300">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-500/45 bg-obsidian text-cyan-300">
           <Clock className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="min-w-0">
-          <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-parchment truncate">
+          <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-white truncate">
             Operações
           </strong>
           <small
             className={cn(
-              'mt-0.5 block font-sans text-[11px] truncate',
-              activeMission ? 'text-cyan-300 font-semibold' : 'text-parchment-muted',
+              'mt-0.5 block font-sans text-[11px] sm:text-xs truncate',
+              activeMission ? 'text-cyan-300 font-semibold' : 'text-parchment-warm',
             )}
           >
             {opsSub}
@@ -114,16 +125,19 @@ export function RefugeActionDock({
       <button
         type="button"
         onClick={onOpenMobilityLog}
-        className="group flex items-center gap-3 rounded-2xl border border-gold-antique/40 bg-obsidian/88 p-3.5 text-left backdrop-blur-md transition-all duration-150 cursor-pointer shadow-[0_14px_34px_rgba(0,0,0,0.78)] hover:-translate-y-0.5 hover:border-gold-bright hover:bg-charcoal/95"
+        className={cn(
+          'group flex items-center gap-2.5 rounded-xl border border-gold-antique/45 bg-charcoal/90 p-2.5 sm:p-3 text-left transition-all duration-150 cursor-pointer hover:-translate-y-0.5 hover:border-gold-bright hover:bg-surface',
+          cardShadow,
+        )}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-antique/35 bg-charcoal text-gold-bright">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-antique/40 bg-obsidian text-gold-bright">
           <ScrollText className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="min-w-0">
-          <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-parchment truncate">
+          <strong className="block font-serif text-xs sm:text-sm font-bold leading-tight text-white truncate">
             Diário &amp; Frota
           </strong>
-          <small className="mt-0.5 block font-sans text-[11px] text-parchment-muted truncate">
+          <small className="mt-0.5 block font-sans text-[11px] sm:text-xs text-parchment-warm truncate">
             {activitiesCount} {activitiesCount === 1 ? 'registro' : 'registros'} • Histórico
           </small>
         </span>
