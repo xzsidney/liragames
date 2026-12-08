@@ -4,10 +4,10 @@ import type {
   CharacterDetail,
   NightStatusResponse,
 } from '@/features/character/types/characterDetail';
+import { GameSideDrawer } from '@/shared/layout/GameSideDrawer';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import { Modal } from '@/shared/ui/Modal';
 
 export interface RefugeRestModalProps {
   open: boolean;
@@ -35,44 +35,41 @@ export function RefugeRestModal({
   const willpowerDamage = character.willpowerDamageSuperficial ?? 0;
 
   return (
-    <Modal
+    <GameSideDrawer
       open={open}
       onClose={() => {
         if (!isPending) onClose();
       }}
-      title="Descansar & Despertar na Nova Noite"
-      description="Ciclo Noturno de Nocturna (20:00 – 06:00) • Regra Oficial V5"
-      footer={
-        <>
-          <Button variant="outline" size="md" onClick={onClose} disabled={isPending}>
-            Fechar
-          </Button>
-          <Button
-            variant="blood"
-            size="md"
-            onClick={onConfirmAwaken}
-            disabled={isPending}
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Rolando Rouse Check...
-              </>
-            ) : (
-              <>
-                <Moon className="h-4 w-4" />
-                Iniciar Nova Noite (Rouse Check)
-              </>
-            )}
-          </Button>
-        </>
-      }
+      kicker="Ciclo Noturno V5 • 20:00 – 06:00"
+      title="Descansar & Despertar"
     >
       <div className="space-y-4">
         {errorMessage && <AlertBanner variant="error">{errorMessage}</AlertBanner>}
 
+        {/* Destaque Visual do Dado 1d10 */}
+        <div className="rounded-xl border border-red-500/35 bg-gradient-to-br from-red-950/55 to-black/80 p-4 text-center space-y-2.5">
+          <div
+            className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 bg-black/80 font-mono text-3xl font-black ${
+              lastResult
+                ? lastResult.rouseSuccess
+                  ? 'border-emerald-400 text-emerald-300'
+                  : 'border-red-400 text-red-400'
+                : 'border-[#d6b267]/70 text-[#f0c975]'
+            }`}
+          >
+            {lastResult ? lastResult.diceRoll : 'd10'}
+          </div>
+          <p className="font-sans text-xs font-semibold text-zinc-200">
+            {lastResult
+              ? lastResult.rouseSuccess
+                ? 'Sangue Estável! Despertou às 20:00.'
+                : 'A Besta agitou sua Fome ao despertar!'
+              : 'Role 1d10 (Rouse Check) para despertar às 20:00.'}
+          </p>
+        </div>
+
         {/* Resumo do ciclo atual */}
-        <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-lead bg-obsidian/90 p-3.5 text-center">
+        <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-white/10 bg-black/45 p-3.5 text-center">
           <div>
             <span className="block font-mono text-[10px] uppercase tracking-wider text-parchment-muted">
               Relógio Atual
@@ -162,7 +159,27 @@ export function RefugeRestModal({
             </div>
           </div>
         )}
+
+        <Button
+          variant="blood"
+          size="lg"
+          onClick={onConfirmAwaken}
+          disabled={isPending}
+          className="w-full"
+        >
+          {isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Rolando Rouse Check...
+            </>
+          ) : (
+            <>
+              <Moon className="h-4 w-4" />
+              Iniciar Nova Noite (Rouse Check)
+            </>
+          )}
+        </Button>
       </div>
-    </Modal>
+    </GameSideDrawer>
   );
 }
