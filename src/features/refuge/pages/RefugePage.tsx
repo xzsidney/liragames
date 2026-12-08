@@ -30,7 +30,7 @@ import {
   extractHavenRetainers,
   resolveActiveRefugeVisualTier,
 } from '@/features/character/model/refugeVisuals';
-import type { AwakenNewNightResponse } from '@/features/character/types/characterDetail';
+import type { AwakenNewNightResponse, HavenUpgradeType } from '@/features/character/types/characterDetail';
 import { useStartReconMutation } from '@/features/map/hooks/useMapActions';
 import { RefugeActiveMissionFloat } from '@/features/refuge/components/RefugeActiveMissionFloat';
 import { RefugeAttributesList } from '@/features/refuge/components/RefugeAttributesList';
@@ -229,7 +229,7 @@ export default function RefugePage() {
     });
   };
 
-  const handleUpgradeHaven = (type: 'security' | 'luxury') => {
+  const handleUpgradeHaven = (type: HavenUpgradeType) => {
     setModalError(null);
     setUpgradeSuccess(null);
     upgradeHavenMutation.mutate(type, {

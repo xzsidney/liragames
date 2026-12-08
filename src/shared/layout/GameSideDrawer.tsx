@@ -6,6 +6,7 @@ export interface GameSideDrawerProps {
   onClose: () => void;
   title: string;
   kicker?: string;
+  maxWidthClass?: string;
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export function GameSideDrawer({
   onClose,
   title,
   kicker,
+  maxWidthClass = 'max-w-[440px]',
   children,
 }: GameSideDrawerProps) {
   useEffect(() => {
@@ -44,7 +46,7 @@ export function GameSideDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="hud-surface relative z-10 mt-[64px] h-[calc(100dvh-64px)] w-full max-w-[440px] border-l border-[#d4a853]/45 flex flex-col shadow-[-20px_0_60px_rgba(0,0,0,0.88)]"
+        className={`hud-surface relative z-10 mt-[64px] h-[calc(100dvh-64px)] w-full ${maxWidthClass} border-l border-[#d4a853]/45 flex flex-col shadow-[-20px_0_60px_rgba(0,0,0,0.88)]`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4 shrink-0">
           <div className="min-w-0">

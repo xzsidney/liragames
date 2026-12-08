@@ -8,7 +8,6 @@ import {
   Loader2,
   Lock,
   Shield,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import {
@@ -20,12 +19,16 @@ import {
   RETAINER_CATALOG,
   type RefugeVisualTier,
 } from '@/features/character/model/refugeVisuals';
-import type { CharacterDetail } from '@/features/character/types/characterDetail';
+import type { CharacterDetail, HavenUpgradeType } from '@/features/character/types/characterDetail';
+import {
+  getHavenAttributeValue,
+  REFUGE_ATTRIBUTES_CATALOG,
+} from '@/features/refuge/model/refugeAttributes';
+import { GameSideDrawer } from '@/shared/layout/GameSideDrawer';
 import { cn } from '@/shared/lib/cn';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import { Modal } from '@/shared/ui/Modal';
 
 type UpgradeTab = 'structure' | 'fridge' | 'retainers';
 
@@ -39,7 +42,7 @@ export interface RefugeUpgradeModalProps {
   activeVisualTier: RefugeVisualTier;
   hasSceneOverride: boolean;
   onSelectSceneOverride: (tierId: string | null) => void;
-  onUpgradeHaven: (type: 'security' | 'luxury') => void;
+  onUpgradeHaven: (type: HavenUpgradeType) => void;
   onConsumeBloodBag: () => void;
   onHireRetainer: (retainerId: string, cost: number) => void;
   isUpgrading: boolean;
@@ -71,24 +74,20 @@ export function RefugeUpgradeModal({
   const [tab, setTab] = useState<UpgradeTab>('structure');
 
   const money = character.money ?? 0;
-  const securityCost = calculateHavenUpgradeCost(securityLevel);
-  const luxuryCost = calculateHavenUpgradeCost(luxuryLevel);
   const hasMedic = retainers.includes('ret_medic');
 
   return (
-    <Modal
+    <GameSideDrawer
       open={open}
       onClose={onClose}
-      title="Gestão & Evolução do Refúgio"
-      description="Fortaleça a estrutura, mantenha reservas de Vitae e contrate lacaios especializados."
-      className="max-w-3xl"
-      footer={
-        <Button variant="outline" size="md" onClick={onClose}>
-          Fechar
-        </Button>
-      }
+      kicker="Gestão do Santuário"
+      title="Evolução do Refúgio"
+      maxWidthClass="max-w-[580px]"
     >
       <div className="space-y-4">
+        <p className="font-sans text-xs text-parchment-muted">
+          Fortaleça os 7 atributos estruturais, mantenha reservas de Vitae e contrate lacaios especializados.
+        </p>
         {/* Barra Saldo + Abas */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-lead pb-3">
           <div
@@ -157,78 +156,67 @@ export function RefugeUpgradeModal({
         {/* ABA 1: ESTRUTURA */}
         {tab === 'structure' && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {/* Upgrade Segurança */}
-              <div className="rounded-xl border border-lead bg-obsidian/85 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 font-serif text-sm font-bold text-sky-300">
-                    <Shield className="h-4 w-4" />
-                    Segurança
-                  </span>
-                  <Badge variant="muted">
-                    Nível {securityLevel} / {HAVEN_MAX_LEVEL}
-                  </Badge>
-                </div>
-                <p className="font-sans text-xs text-parchment-muted leading-relaxed">
-                  Blindagem de portas, blackout anti-solar, câmeras e rotas de fuga contra
-                  invasores e Segunda Inquisição.
-                </p>
-                {securityLevel >= HAVEN_MAX_LEVEL ? (
-                  <Button variant="outline" size="sm" disabled className="w-full">
-                    ✓ Nível Máximo Atingido
-                  </Button>
-                ) : (
-                  <Button
-                    variant="gold"
-                    size="sm"
-                    onClick={() => onUpgradeHaven('security')}
-                    disabled={isUpgrading || money < securityCost}
-                    className="w-full"
-                  >
-                    {isUpgrading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      `Evoluir p/ Nível ${securityLevel + 1} • ${formatCurrencyBRL(securityCost)}`
-                    )}
-                  </Button>
-                )}
-              </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {REFUGE_ATTRIBUTES_CATALOG.map((attr) => {
+                const level =
+                  attr.key === 'security'
+                    ? securityLevel
+                    : attr.key === 'luxury'
+                      ? luxuryLevel
+                      : getHavenAttributeValue(character.Haven, attr.field);
+                const cost = calculateHavenUpgradeCost(level);
+                const isMax = level >= HAVEN_MAX_LEVEL;
+                const pct = Math.min(100, Math.max(0, (level / HAVEN_MAX_LEVEL) * 100));
 
-              {/* Upgrade Conforto */}
-              <div className="rounded-xl border border-lead bg-obsidian/85 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 font-serif text-sm font-bold text-gold-bright">
-                    <Sparkles className="h-4 w-4" />
-                    Conforto &amp; Luxo
-                  </span>
-                  <Badge variant="gold">
-                    Nível {luxuryLevel} / {HAVEN_MAX_LEVEL}
-                  </Badge>
-                </div>
-                <p className="font-sans text-xs text-parchment-muted leading-relaxed">
-                  Qualidade da moradia, isolamento acústico e infraestrutura privada que
-                  desbloqueiam imóveis superiores.
-                </p>
-                {luxuryLevel >= HAVEN_MAX_LEVEL ? (
-                  <Button variant="outline" size="sm" disabled className="w-full">
-                    ✓ Nível Máximo Atingido
-                  </Button>
-                ) : (
-                  <Button
-                    variant="gold"
-                    size="sm"
-                    onClick={() => onUpgradeHaven('luxury')}
-                    disabled={isUpgrading || money < luxuryCost}
-                    className="w-full"
+                return (
+                  <div
+                    key={attr.key}
+                    className="rounded-xl border border-lead bg-obsidian/85 p-3.5 flex flex-col justify-between gap-2.5"
                   >
-                    {isUpgrading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={cn('font-serif text-sm font-bold', attr.iconColorClass)}>
+                          {attr.label}
+                        </span>
+                        <Badge variant={attr.key === 'luxury' ? 'gold' : 'muted'}>
+                          Nível {level} / {HAVEN_MAX_LEVEL}
+                        </Badge>
+                      </div>
+
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className={cn('h-full rounded-full transition-all', attr.barColorClass)}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+
+                      <p className="font-sans text-[11px] text-parchment-muted leading-relaxed">
+                        {attr.description}
+                      </p>
+                    </div>
+
+                    {isMax ? (
+                      <Button variant="outline" size="sm" disabled className="w-full">
+                        ✓ Nível Máximo Atingido
+                      </Button>
                     ) : (
-                      `Evoluir p/ Nível ${luxuryLevel + 1} • ${formatCurrencyBRL(luxuryCost)}`
+                      <Button
+                        variant="gold"
+                        size="sm"
+                        onClick={() => onUpgradeHaven(attr.key)}
+                        disabled={isUpgrading || money < cost}
+                        className="w-full"
+                      >
+                        {isUpgrading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          `Evoluir p/ Nível ${level + 1} • ${formatCurrencyBRL(cost)}`
+                        )}
+                      </Button>
                     )}
-                  </Button>
-                )}
-              </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Galeria de Cenários Desbloqueados */}
@@ -256,7 +244,7 @@ export function RefugeUpgradeModal({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {REFUGE_VISUAL_TIERS.map((tier) => {
                   const unlocked = isRefugeTierUnlocked(tier, securityLevel, luxuryLevel);
                   const isActive = activeVisualTier.id === tier.id;
@@ -481,6 +469,6 @@ export function RefugeUpgradeModal({
           </div>
         )}
       </div>
-    </Modal>
+    </GameSideDrawer>
   );
 }
