@@ -97,6 +97,7 @@ interface ArenaViewProps {
   onFinishCombat: (payload: CombatFinishRequest) => Promise<void> | void;
   onCancel?: () => void;
   isSavingResult?: boolean;
+  embedded?: boolean;
 }
 
 interface StageSlot {
@@ -390,6 +391,7 @@ export function ArenaView({
   onFinishCombat,
   onCancel,
   isSavingResult = false,
+  embedded = false,
 }: ArenaViewProps) {
   const initialUnits = useMemo(() => {
     const playerUnit = createPlayerCombatUnit(session.player, session.equippedSkills);
@@ -923,10 +925,18 @@ export function ArenaView({
 
   return (
     <div
-      className={`mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-xl border shadow-2xl select-none ${
+      className={`mx-auto flex w-full max-w-6xl flex-col overflow-hidden select-none ${
+        embedded
+          ? 'rounded-lg bg-[#0B0A0D]/90'
+          : 'rounded-xl border shadow-2xl'
+      } ${
         highContrast
-          ? 'border-2 border-white bg-black text-white'
-          : 'border-gold-antique/40 bg-[#0B0A0D] text-[#F5F2EB]'
+          ? embedded
+            ? 'bg-black text-white'
+            : 'border-2 border-white bg-black text-white'
+          : embedded
+            ? 'text-[#F5F2EB]'
+            : 'border-gold-antique/40 bg-[#0B0A0D] text-[#F5F2EB]'
       }`}
     >
       {/* FAIXA 1: BARRA SUPERIOR FINA (FORA DA IMAGEM) */}

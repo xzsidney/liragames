@@ -34,7 +34,6 @@ import { GameShell } from '@/shared/layout/GameShell';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
-import { Modal } from '@/shared/ui/Modal';
 
 interface PendingSceneTransition {
   rollDetails: StoryRollDetails;
@@ -220,6 +219,25 @@ export default function ChroniclesPage() {
 
   const isInStage = Boolean(selectedAdventureId);
 
+  if (combatSession) {
+    return (
+      <GameShell
+        characterId={characterId}
+        activeTab="chronicles"
+        centralFrameScrollable={true}
+        centralFrameMaxWidth="max-w-[1160px]"
+      >
+        <ArenaView
+          embedded
+          session={combatSession}
+          onFinishCombat={handleFinishChronicleCombat}
+          onCancel={() => setCombatSession(null)}
+          isSavingResult={finishCombatMutation.isPending}
+        />
+      </GameShell>
+    );
+  }
+
   return (
     <GameShell
       characterId={characterId}
@@ -297,22 +315,6 @@ export default function ChroniclesPage() {
         rewards={pendingTransition?.rewards ?? null}
         onContinue={handleContinueAfterRoll}
       />
-
-      <Modal
-        open={Boolean(combatSession)}
-        onClose={() => setCombatSession(null)}
-        title="Arena Tática V5 — Confronto na Crônica"
-        className="max-w-5xl"
-      >
-        {combatSession && (
-          <ArenaView
-            session={combatSession}
-            onFinishCombat={handleFinishChronicleCombat}
-            onCancel={() => setCombatSession(null)}
-            isSavingResult={finishCombatMutation.isPending}
-          />
-        )}
-      </Modal>
     </GameShell>
   );
 }

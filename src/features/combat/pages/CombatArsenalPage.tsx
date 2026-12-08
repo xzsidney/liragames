@@ -28,7 +28,6 @@ import { GameShell } from '@/shared/layout/GameShell';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button, buttonVariants } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
-import { Modal } from '@/shared/ui/Modal';
 
 export default function CombatArsenalPage() {
   const { id: characterId = '' } = useParams<{ id: string }>();
@@ -166,6 +165,25 @@ export default function CombatArsenalPage() {
           </Link>
         </Card>
       </div>
+    );
+  }
+
+  if (trainingSession) {
+    return (
+      <GameShell
+        characterId={characterId}
+        activeTab="sheet"
+        centralFrameScrollable={true}
+        centralFrameMaxWidth="max-w-[1160px]"
+      >
+        <ArenaView
+          embedded
+          session={trainingSession}
+          onFinishCombat={handleFinishTraining}
+          onCancel={() => setTrainingSession(null)}
+          isSavingResult={finishCombatMutation.isPending}
+        />
+      </GameShell>
     );
   }
 
@@ -398,23 +416,6 @@ export default function CombatArsenalPage() {
           </div>
         </div>
       </main>
-
-      {/* Training Arena Modal */}
-      <Modal
-        open={Boolean(trainingSession)}
-        onClose={() => setTrainingSession(null)}
-        title="Arena Tática V5 (Treino)"
-        className="max-w-5xl"
-      >
-        {trainingSession && (
-          <ArenaView
-            session={trainingSession}
-            onFinishCombat={handleFinishTraining}
-            onCancel={() => setTrainingSession(null)}
-            isSavingResult={finishCombatMutation.isPending}
-          />
-        )}
-      </Modal>
     </GameShell>
   );
 }

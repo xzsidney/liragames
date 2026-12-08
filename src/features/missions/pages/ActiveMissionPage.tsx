@@ -267,6 +267,25 @@ export default function ActiveMissionPage() {
     }
   };
 
+  if (combatSession) {
+    return (
+      <GameShell
+        characterId={characterId}
+        activeTab="refuge"
+        centralFrameScrollable={true}
+        centralFrameMaxWidth="max-w-[1160px]"
+      >
+        <ArenaView
+          embedded
+          session={combatSession}
+          onFinishCombat={handleFinishArena}
+          onCancel={() => setCombatSession(null)}
+          isSavingResult={finishCombatMutation.isPending}
+        />
+      </GameShell>
+    );
+  }
+
   return (
     <GameShell characterId={characterId} activeTab="refuge">
       <main className="mx-auto w-full max-w-5xl px-3 sm:px-6 pt-20 pb-28 space-y-4">
@@ -532,23 +551,6 @@ export default function ActiveMissionPage() {
             ? Você perderá o progresso das etapas atuais.
           </p>
         </div>
-      </Modal>
-
-      {/* Modal da Arena Tática V5 */}
-      <Modal
-        open={Boolean(combatSession)}
-        onClose={() => setCombatSession(null)}
-        title="Arena Tática V5 — Confronto da Missão"
-        className="max-w-5xl"
-      >
-        {combatSession && (
-          <ArenaView
-            session={combatSession}
-            onFinishCombat={handleFinishArena}
-            onCancel={() => setCombatSession(null)}
-            isSavingResult={finishCombatMutation.isPending}
-          />
-        )}
       </Modal>
     </GameShell>
   );
