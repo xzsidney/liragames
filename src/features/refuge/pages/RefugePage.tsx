@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, HeartPulse, Loader2, ShieldAlert, Stethoscope } from 'lucide-react';
+import {
+  ArrowLeft,
+  Building2,
+  Clock,
+  HeartPulse,
+  Loader2,
+  Moon,
+  ScrollText,
+  ShieldAlert,
+  Stethoscope,
+} from 'lucide-react';
 import { extractApiError } from '@/features/auth/api/authApi';
 import {
   useActiveMissionQuery,
@@ -25,16 +35,16 @@ import {
 } from '@/features/character/model/refugeVisuals';
 import type { AwakenNewNightResponse } from '@/features/character/types/characterDetail';
 import { useStartReconMutation } from '@/features/map/hooks/useMapActions';
-import { RefugeActionDock } from '@/features/refuge/components/RefugeActionDock';
 import { RefugeActiveMissionFloat } from '@/features/refuge/components/RefugeActiveMissionFloat';
-import { RefugeInfoCard } from '@/features/refuge/components/RefugeInfoCard';
-import { RefugeMiniRadarWidget } from '@/features/refuge/components/RefugeMiniRadarWidget';
+import { RefugeAttributesList } from '@/features/refuge/components/RefugeAttributesList';
+import { RefugeHeaderBar } from '@/features/refuge/components/RefugeHeaderBar';
 import { RefugeMobilityLogModal } from '@/features/refuge/components/RefugeMobilityLogModal';
 import { RefugeOperationsModal } from '@/features/refuge/components/RefugeOperationsModal';
+import { RefugeRadarPanel } from '@/features/refuge/components/RefugeRadarPanel';
 import { RefugeRestModal } from '@/features/refuge/components/RefugeRestModal';
-import { RefugeStage } from '@/features/refuge/components/RefugeStage';
 import { RefugeUpgradeModal } from '@/features/refuge/components/RefugeUpgradeModal';
 import { GameShell } from '@/shared/layout/GameShell';
+import type { TopNavActionItem } from '@/shared/layout/GameTopNav';
 import { AlertBanner } from '@/shared/ui/AlertBanner';
 import { Button, buttonVariants } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
@@ -161,7 +171,6 @@ export default function RefugePage() {
   const havenLocId =
     nightStatus?.havenLocation?.id ?? character.Haven?.locationId ?? null;
 
-  const currentCtx = findLocationContext(zones, currentLocId);
   const havenCtx = findLocationContext(zones, havenLocId);
 
   const havenDistrictName =
@@ -169,10 +178,6 @@ export default function RefugePage() {
     character.Haven?.DefinitionLocation?.name ??
     havenCtx?.district.name ??
     'Nocturna';
-  const havenZoneName =
-    nightStatus?.havenLocation?.zoneName ?? havenCtx?.zone.name ?? 'São Paulo';
-  const currentDistrictName =
-    nightStatus?.currentLocation?.name ?? currentCtx?.district.name ?? null;
 
   const isAwayFromHaven = Boolean(
     currentLocId &&
@@ -330,14 +335,68 @@ export default function RefugePage() {
     });
   };
 
-  return (
-    <GameShell characterId={characterId} activeTab="refuge" compactDesktopNav>
-      {/* Palco Full-Viewport */}
-      <RefugeStage imageSrc={activeVisualTier.image} title={activeVisualTier.name} />
+  const topActions: TopNavActionItem[] = [
+    ...(isAwayFromHaven
+      ? [
+          {
+            id: 'return-haven',
+            label: 'Retornar ao Refúgio',
+            subtitle: `Voltar para ${havenDistrictName}`,
+            icon: <ArrowLeft className="h-4 w-4 text-amber-300" />,
+            tone: 'gold' as const,
+            onClick: handleReturnToHaven,
+          },
+        ]
+      : []),
+    {
+      id: 'rest',
+      label: 'Descansar',
+      subtitle: isAwayFromHaven ? 'Rouse Check • Retornar' : 'Rouse Check • 20:00',
+      icon: <Moon className="h-4 w-4 text-red-300" />,
+      tone: 'crimson',
+      onClick: () => openModal('rest'),
+    },
+    {
+      id: 'operations',
+      label: 'Operações',
+      subtitle: activeMission
+        ? activeMission.readyToResolve
+          ? 'Recompensa pronta!'
+          : '1 operação em curso'
+        : 'Caçadas & Missões',
+      icon: <Clock className="h-4 w-4 text-cyan-300" />,
+      tone: 'cyan',
+      onClick: handleOpenOperations,
+    },
+    {
+      id: 'upgrade',
+      label: 'Moradia / Upgrades',
+      subtitle: `Seg. ${securityLevel}/5 • Conf. ${luxuryLevel}/5 • Sangue`,
+      icon: <Building2 className="h-4 w-4 text-[#e4bf70]" />,
+      tone: 'gold',
+      onClick: () => openModal('upgrade'),
+    },
+    {
+      id: 'mobility',
+      label: 'Diário & Frota',
+      subtitle: `${activities.length} ${activities.length === 1 ? 'registro' : 'registros'} • Histórico`,
+      icon: <ScrollText className="h-4 w-4 text-[#e4bf70]" />,
+      tone: 'gold',
+      onClick: () => openModal('mobility'),
+    },
+  ];
 
+  return (
+    <GameShell
+      characterId={characterId}
+      activeTab="refuge"
+      centralFrameScrollable={false}
+      centralFrameMaxWidth="max-w-[1100px]"
+      topActions={topActions}
+    >
       {/* Banner de Feedback Flutuante */}
       {banner && (
-        <div className="fixed top-16 left-1/2 z-40 w-[min(480px,calc(100vw-24px))] -translate-x-1/2">
+        <div className="fixed top-20 left-1/2 z-50 w-[min(480px,calc(100vw-24px))] -translate-x-1/2">
           <AlertBanner
             variant={banner.variant}
             onDismiss={() => setBanner(null)}
@@ -348,25 +407,25 @@ export default function RefugePage() {
         </div>
       )}
 
-      {/* Alerta / Ações de Cura no Refúgio */}
+      {/* Cabeçalho do Refúgio + Relógio + Tags */}
+      <RefugeHeaderBar
+        visualTier={activeVisualTier}
+        havenDistrictName={havenDistrictName}
+        currentHourFormatted={nightStatus?.currentHourFormatted ?? '20:00'}
+        isDaytime={Boolean(nightStatus?.isDaytime)}
+        isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
+        isAwayFromHaven={isAwayFromHaven}
+      />
+
+      {/* Alerta / Ações de Cura quando ferido */}
       {hasAnyWound && (
-        <div className="fixed top-20 left-1/2 z-30 w-[min(560px,calc(100vw-24px))] -translate-x-1/2 rounded-2xl border border-red-500/60 bg-obsidian/95 p-4 shadow-[0_14px_36px_rgba(0,0,0,0.9)] backdrop-blur-md space-y-2.5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-sm font-bold text-red-200 flex items-center gap-2">
-                <HeartPulse className="h-4 w-4 text-red-400" />
-                {isCriticallyWounded
-                  ? 'Vitalidade Esgotada! Circulação na Cidade Bloqueada'
-                  : 'Ferimentos Detectados na Ficha'}
-              </h2>
-              <p className="text-xs text-parchment-warm mt-0.5">
-                Dano atual: {character.healthDamageSuperficial ?? 0} Sup ·{' '}
-                {character.healthDamageAggravated ?? 0} Agrav / {character.healthMax}.{' '}
-                {isCriticallyWounded
-                  ? 'Cure-se no Refúgio ou procure o Médico Clandestino antes de sair pela cidade.'
-                  : 'Você pode remendar seus ferimentos antes da próxima operação.'}
-              </p>
-            </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/55 bg-red-950/60 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-red-100">
+            <HeartPulse className="h-4 w-4 shrink-0 text-red-400" />
+            <span>
+              <strong>{isCriticallyWounded ? 'Vitalidade Esgotada!' : 'Ferimentos:'}</strong>{' '}
+              {character.healthDamageSuperficial ?? 0} Sup · {character.healthDamageAggravated ?? 0} Agrav / {character.healthMax}
+            </span>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -375,8 +434,7 @@ export default function RefugePage() {
               disabled={healMutation.isPending}
               onClick={() => handleHeal('HAVEN_MEND')}
             >
-              <HeartPulse className="h-3.5 w-3.5" />
-              Curar com Vitae (Rouse Check)
+              Curar com Vitae
             </Button>
             <Button
               variant="outline"
@@ -385,107 +443,32 @@ export default function RefugePage() {
               onClick={() => handleHeal('CLANDESTINE_MEDIC')}
             >
               <Stethoscope className="h-3.5 w-3.5" />
-              Médico Clandestino (R$ 150)
+              Médico (R$ 150)
             </Button>
           </div>
         </div>
       )}
 
-      {/* Mini Radar Tático Nocturna (Desktop Top-Right + Mobile Pill/Modal) */}
-      <RefugeMiniRadarWidget
-        characterId={characterId}
-        zones={zones}
-        currentLocationId={currentLocId}
-        havenLocationId={havenLocId}
-      />
-
-      {/* Layout Desktop (lg+): Dock Unificado de Comando (3 Zonas Conectadas na Base) */}
-      <div className="hidden lg:flex fixed inset-x-0 bottom-0 z-20 justify-center px-4 pb-3 pointer-events-none">
-        <div className="pointer-events-auto w-full max-w-[1360px] rounded-2xl border border-gold-antique/40 bg-obsidian/90 backdrop-blur-xl shadow-[0_-16px_48px_rgba(0,0,0,0.9)] px-4 py-3">
-          <div className="grid grid-cols-[minmax(300px,1.1fr)_minmax(430px,auto)_minmax(310px,1fr)] items-end gap-4">
-            {/* Esquerda: Resumo do Refúgio + Vitais */}
-            <RefugeInfoCard
-              character={character}
-              visualTier={activeVisualTier}
-              securityLevel={securityLevel}
-              luxuryLevel={luxuryLevel}
-              havenDistrictName={havenDistrictName}
-              havenZoneName={havenZoneName}
-              currentDistrictName={currentDistrictName}
-              isAwayFromHaven={isAwayFromHaven}
-              isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
-              isDaytime={Boolean(nightStatus?.isDaytime)}
-              isReturningToHaven={returnHavenMutation.isPending}
-              onReturnToHaven={handleReturnToHaven}
-              embedded
-              className="pr-3 border-r border-gold-antique/20"
-            />
-
-            {/* Centro: Missão Ativa (se houver) + Espaço reservado para GameBottomNav */}
-            <div className="flex flex-col items-center justify-end gap-2 min-w-[430px] pb-[64px]">
-              {activeMission && (
-                <RefugeActiveMissionFloat
-                  mission={activeMission}
-                  onOpenOperations={handleOpenOperations}
-                  onCountdownZero={handleCountdownZero}
-                  className="w-full"
-                />
-              )}
-            </div>
-
-            {/* Direita: Grade Tática 2x2 de Ações */}
-            <RefugeActionDock
-              securityLevel={securityLevel}
-              luxuryLevel={luxuryLevel}
-              activeMission={activeMission}
-              activitiesCount={activities.length}
-              isAwayFromHaven={isAwayFromHaven}
-              onOpenRest={() => openModal('rest')}
-              onOpenUpgrade={() => openModal('upgrade')}
-              onOpenOperations={handleOpenOperations}
-              onOpenMobilityLog={() => openModal('mobility')}
-              embedded
-              className="pl-3 border-l border-gold-antique/20"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Layout Mobile/Tablet (<lg): Empilhamento limpo sem sobreposição */}
-      <div className="lg:hidden relative z-10 flex min-h-[100dvh] flex-col justify-end gap-3 px-3 pt-28 pb-24">
-        {activeMission && (
+      {/* Alerta de Operação Ativa */}
+      {activeMission && (
+        <div className="mt-3">
           <RefugeActiveMissionFloat
             mission={activeMission}
             onOpenOperations={handleOpenOperations}
             onCountdownZero={handleCountdownZero}
           />
-        )}
+        </div>
+      )}
 
-        <RefugeInfoCard
-          character={character}
-          visualTier={activeVisualTier}
-          securityLevel={securityLevel}
-          luxuryLevel={luxuryLevel}
-          havenDistrictName={havenDistrictName}
-          havenZoneName={havenZoneName}
-          currentDistrictName={currentDistrictName}
-          isAwayFromHaven={isAwayFromHaven}
-          isSunHazardActive={Boolean(nightStatus?.isSunHazardActive)}
-          isDaytime={Boolean(nightStatus?.isDaytime)}
-          isReturningToHaven={returnHavenMutation.isPending}
-          onReturnToHaven={handleReturnToHaven}
-        />
+      {/* Corpo 2 Colunas: 7 Atributos do Refúgio (Esquerda) + Radar Grande (Direita) */}
+      <div className="my-auto grid w-full grid-cols-1 items-center gap-6 overflow-y-auto py-3 md:grid-cols-[1.25fr_1fr] md:gap-8">
+        <RefugeAttributesList haven={character.Haven} />
 
-        <RefugeActionDock
-          securityLevel={securityLevel}
-          luxuryLevel={luxuryLevel}
-          activeMission={activeMission}
-          activitiesCount={activities.length}
-          isAwayFromHaven={isAwayFromHaven}
-          onOpenRest={() => openModal('rest')}
-          onOpenUpgrade={() => openModal('upgrade')}
-          onOpenOperations={handleOpenOperations}
-          onOpenMobilityLog={() => openModal('mobility')}
+        <RefugeRadarPanel
+          characterId={characterId}
+          zones={zones}
+          currentLocationId={currentLocId}
+          havenLocationId={havenLocId}
         />
       </div>
 

@@ -11,12 +11,26 @@ export interface CharacterHavenLocationRef {
   level: number;
 }
 
+export type HavenUpgradeType =
+  | 'security'
+  | 'luxury'
+  | 'obscurity'
+  | 'size'
+  | 'escape_routes'
+  | 'network'
+  | 'domain';
+
 export interface CharacterHaven {
   id: string;
   characterId: string;
   locationId: string;
   securityLevel: number;
   luxuryLevel: number;
+  obscurityLevel?: number;
+  sizeLevel?: number;
+  escapeRoutesLevel?: number;
+  networkLevel?: number;
+  domainLevel?: number;
   attributes?: CharacterHavenAttributes | string | null;
   DefinitionLocation?: CharacterHavenLocationRef | null;
   createdAt?: string;

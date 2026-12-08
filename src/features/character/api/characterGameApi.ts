@@ -6,6 +6,7 @@ import type {
   CharacterActivityItem,
   CharacterDetail,
   ConsumeBloodBagResponse,
+  HavenUpgradeType,
   HireRetainerResponse,
   IdleMissionDefinition,
   NightStatusResponse,
@@ -105,7 +106,7 @@ export async function returnToHaven(characterId: string): Promise<NightStatusRes
 
 export async function upgradeHaven(
   characterId: string,
-  type: 'security' | 'luxury',
+  type: HavenUpgradeType,
 ): Promise<UpgradeHavenResponse> {
   const { data } = await httpClient.post<UpgradeHavenResponse>(
     `/api/character-vampires/${characterId}/haven/upgrade`,

@@ -287,3 +287,103 @@
 .animate-arena-ring {
   animation: arena-ring-pulse 1.6s ease-in-out infinite;
 }
+
+/* ==================== TEMPLATE GLOBAL LOBBY V6 (NOCTURNA) ==================== */
+.top-hud-bar {
+  background: linear-gradient(180deg, #1a212b 0%, #11161e 55%, #0c1016 100%);
+  position: relative;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+}
+.top-hud-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(212, 168, 83, 0.15) 0%,
+    rgba(212, 168, 83, 0.65) 20%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(212, 168, 83, 0.65) 80%,
+    rgba(212, 168, 83, 0.15) 100%
+  );
+}
+
+.hud-surface {
+  background: linear-gradient(180deg, rgba(20, 27, 37, 0.78) 0%, rgba(11, 15, 21, 0.84) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(12px);
+}
+
+.corner-frame {
+  position: relative;
+}
+.corner-frame::before,
+.corner-frame::after {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+  z-index: 5;
+}
+.corner-frame::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid #f0c975;
+  border-left: 2px solid #f0c975;
+  border-top-left-radius: 16px;
+  filter: drop-shadow(0 0 6px rgba(240, 201, 117, 0.65));
+}
+.corner-frame::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid #f0c975;
+  border-right: 2px solid #f0c975;
+  border-bottom-right-radius: 16px;
+  filter: drop-shadow(0 0 6px rgba(240, 201, 117, 0.65));
+}
+
+.top-nav-item {
+  position: relative;
+  height: 64px;
+  min-width: 80px;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #b6c0ce;
+  transition: color 0.15s ease, background 0.15s ease;
+  cursor: pointer;
+}
+.top-nav-item:hover {
+  color: #f3f4f6;
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.04) 100%);
+}
+.top-nav-item.active {
+  color: #f5deb3;
+  background: linear-gradient(
+    180deg,
+    rgba(218, 175, 88, 0.04) 0%,
+    rgba(218, 175, 88, 0.18) 65%,
+    rgba(218, 175, 88, 0.32) 100%
+  );
+}
+.top-nav-item.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #f0c975;
+  box-shadow: 0 0 12px rgba(240, 201, 117, 0.9);
+  z-index: 2;
+}

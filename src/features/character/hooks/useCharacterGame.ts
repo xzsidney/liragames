@@ -17,6 +17,7 @@ import {
   startIdleMission,
   upgradeHaven,
 } from '@/features/character/api/characterGameApi';
+import type { HavenUpgradeType } from '@/features/character/types/characterDetail';
 import { MY_VAMPIRES_QUERY_KEY } from '@/features/vampire/api/vampireApi';
 
 export const characterQueryKeys = {
@@ -140,7 +141,7 @@ export function useUpgradeHavenMutation(characterId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (type: 'security' | 'luxury') => upgradeHaven(characterId, type),
+    mutationFn: (type: HavenUpgradeType) => upgradeHaven(characterId, type),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: characterQueryKeys.detail(characterId) });
       void queryClient.invalidateQueries({ queryKey: characterQueryKeys.nightStatus(characterId) });
