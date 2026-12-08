@@ -153,51 +153,141 @@ export default function OperationsBoardPage() {
 
   return (
     <GameShell characterId={characterId} activeTab="refuge">
-      <main className="mx-auto w-full max-w-7xl px-4 sm:px-6 pt-20 pb-28 space-y-5">
-        {/* Cabeçalho */}
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold-antique/35 bg-obsidian/90 p-5">
-          <div className="space-y-1">
-            <Link
-              to={`/personagem/${characterId}`}
-              className="inline-flex items-center gap-1.5 font-serif text-xs uppercase tracking-wider text-parchment-muted hover:text-gold-bright transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Voltar ao Refúgio
-            </Link>
-            <h1 className="font-decorative text-2xl sm:text-3xl font-bold text-gold-bright">
-              Quadro Tático de Operações
-            </h1>
-            <p className="font-lore text-xs sm:text-sm text-parchment-warm">
-              Planeje incursões e caçadas nos territórios já explorados de Nocturna.
-            </p>
-          </div>
+      <div className="w-full space-y-4">
+        {/* Barra Única Unificada: Título + Ações + Filtros Compactos */}
+        <header className="rounded-xl border border-gold-antique/30 bg-black/40 p-3.5 sm:p-4 space-y-3">
+          {/* Linha 1: Título + Relógio & Atalhos */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Link
+                to={`/personagem/${characterId}`}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-parchment-muted hover:border-gold-antique/60 hover:text-gold-bright transition-colors"
+                title="Voltar ao Refúgio"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <div className="min-w-0">
+                <h1 className="font-decorative text-lg sm:text-xl font-bold text-gold-bright leading-tight truncate">
+                  Quadro Tático de Operações
+                </h1>
+                <p className="font-sans text-[11px] text-parchment-muted truncate">
+                  Incursões e caçadas nos territórios explorados de Nocturna.
+                </p>
+              </div>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-lead bg-charcoal/85 px-3.5 py-2 font-mono text-xs text-parchment-warm">
-              <Clock className="h-4 w-4 text-gold-bright" aria-hidden="true" />
-              <span>
-                Relógio:{' '}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-xs text-parchment-warm">
+                <Clock className="h-3.5 w-3.5 text-gold-bright" aria-hidden="true" />
                 <strong className="text-gold-bright">
                   {nightStatus?.currentHourFormatted ?? '20:00'}
                 </strong>
-              </span>
+              </div>
+
+              <Link
+                to={`/personagem/${characterId}/arsenal`}
+                className={buttonVariants({ variant: 'gold', size: 'sm' })}
+              >
+                <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+                Deck de Combate
+              </Link>
+
+              <Link
+                to={`/personagem/${characterId}/mapa`}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Explorar Mapa
+              </Link>
+            </div>
+          </div>
+
+          {/* Linha 2: Bairro (Select Compacto) + Grau + Tipo & Pilar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filtrar por bairro"
+                value={districtFilter}
+                onChange={(e) => handleSelectDistrict(e.target.value)}
+                className="rounded-lg border border-gold-antique/45 bg-charcoal px-2.5 py-1.5 font-sans text-xs font-semibold text-parchment focus:border-gold-bright focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">
+                  Todos os Bairros ({discoveredDistricts.length})
+                </option>
+                {discoveredDistricts.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {TIER_TABS.map((tab) => (
+                  <button
+                    key={String(tab.id)}
+                    type="button"
+                    onClick={() => setTierFilter(tab.id)}
+                    className={cn(
+                      'rounded-lg border px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer',
+                      tierFilter === tab.id
+                        ? 'border-gold-bright bg-blood-deep/85 text-gold-bright'
+                        : 'border-white/10 bg-charcoal/70 text-parchment-muted hover:text-parchment',
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <Link
-              to={`/personagem/${characterId}/arsenal`}
-              className={buttonVariants({ variant: 'gold', size: 'md' })}
-            >
-              <Swords className="h-4 w-4" aria-hidden="true" />
-              Deck de Combate
-            </Link>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'ALL', label: 'Todas' },
+                  { id: 'HUNT', label: 'Caçadas' },
+                  { id: 'OPERATION', label: 'Operações' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(item.id)}
+                  className={cn(
+                    'rounded-lg border px-2 py-1 font-mono text-[10.5px] uppercase tracking-wider transition-all cursor-pointer',
+                    categoryFilter === item.id
+                      ? 'border-gold-bright bg-gold-antique/20 text-gold-bright'
+                      : 'border-white/10 bg-charcoal/60 text-parchment-muted hover:text-parchment',
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
 
-            <Link
-              to={`/personagem/${characterId}/mapa`}
-              className={buttonVariants({ variant: 'outline', size: 'md' })}
-            >
-              <MapIcon className="h-4 w-4" aria-hidden="true" />
-              🗺️ Ir ao Mapa Explorar
-            </Link>
+              <span className="h-4 w-px bg-white/15 mx-0.5" />
+
+              {(
+                [
+                  { id: 'ALL', label: 'Pilares' },
+                  { id: 'FISICO', label: 'Físico' },
+                  { id: 'SOCIAL', label: 'Social' },
+                  { id: 'MENTAL', label: 'Mental' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setPillarFilter(item.id)}
+                  className={cn(
+                    'rounded-lg border px-2 py-1 font-mono text-[10.5px] uppercase tracking-wider transition-all cursor-pointer',
+                    pillarFilter === item.id
+                      ? 'border-cyan-400/70 bg-cyan-950/45 text-cyan-200'
+                      : 'border-white/10 bg-charcoal/60 text-parchment-muted hover:text-parchment',
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </header>
 
@@ -272,121 +362,6 @@ export default function OperationsBoardPage() {
           </AlertBanner>
         )}
 
-        {/* Filtros Espaçosos para PC */}
-        <section className="rounded-2xl border border-lead bg-obsidian/90 p-4 sm:p-5 space-y-4">
-          {/* 1. Bairros Explorados */}
-          <div className="space-y-2">
-            <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
-              Bairros Explorados
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleSelectDistrict('ALL')}
-                className={cn(
-                  'rounded-full border px-3 py-1 font-serif text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer',
-                  districtFilter === 'ALL'
-                    ? 'border-gold-bright bg-gold-antique/20 text-gold-bright'
-                    : 'border-lead bg-charcoal/70 text-parchment-muted hover:text-parchment',
-                )}
-              >
-                Todos Explorados ({discoveredDistricts.length})
-              </button>
-              {discoveredDistricts.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => handleSelectDistrict(d.id)}
-                  className={cn(
-                    'rounded-full border px-3 py-1 font-sans text-xs transition-all cursor-pointer',
-                    districtFilter === d.id
-                      ? 'border-gold-bright bg-gold-antique/20 text-gold-bright font-semibold'
-                      : 'border-lead bg-charcoal/70 text-parchment-muted hover:text-parchment',
-                  )}
-                >
-                  {d.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 2. Abas de Grau */}
-          <div className="space-y-2">
-            <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-gold-antique">
-              Grau da Operação
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {TIER_TABS.map((tab) => (
-                <button
-                  key={String(tab.id)}
-                  type="button"
-                  onClick={() => setTierFilter(tab.id)}
-                  className={cn(
-                    'rounded-xl border px-3.5 py-1.5 font-serif text-xs font-bold uppercase tracking-wider transition-all cursor-pointer',
-                    tierFilter === tab.id
-                      ? 'border-gold-bright bg-blood-deep/80 text-gold-bright shadow-[0_0_16px_rgba(201,168,76,0.18)]'
-                      : 'border-lead bg-charcoal/70 text-parchment-muted hover:text-parchment',
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 3. Tipo & Pilar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lead/70 pt-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'ALL', label: 'Todas' },
-                  { id: 'HUNT', label: 'Caçadas' },
-                  { id: 'OPERATION', label: 'Operações' },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setCategoryFilter(item.id)}
-                  className={cn(
-                    'rounded-lg border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider transition-all cursor-pointer',
-                    categoryFilter === item.id
-                      ? 'border-gold-bright bg-gold-antique/20 text-gold-bright'
-                      : 'border-lead bg-charcoal/60 text-parchment-muted hover:text-parchment',
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'ALL', label: 'Todos Pilares' },
-                  { id: 'FISICO', label: 'Físico' },
-                  { id: 'SOCIAL', label: 'Social' },
-                  { id: 'MENTAL', label: 'Mental' },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setPillarFilter(item.id)}
-                  className={cn(
-                    'rounded-lg border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider transition-all cursor-pointer',
-                    pillarFilter === item.id
-                      ? 'border-cyan-400/70 bg-cyan-950/45 text-cyan-200'
-                      : 'border-lead bg-charcoal/60 text-parchment-muted hover:text-parchment',
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
         {/* Grid de Missões */}
         {filteredMissions.length === 0 ? (
           <Card variant="accent" className="p-10 text-center space-y-3">
@@ -416,7 +391,7 @@ export default function OperationsBoardPage() {
             ))}
           </div>
         )}
-      </main>
+      </div>
     </GameShell>
   );
 }
