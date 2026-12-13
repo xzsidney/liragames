@@ -243,6 +243,7 @@ export default function ChroniclesPage() {
       characterId={characterId}
       activeTab="chronicles"
       hideBottomNav={isInStage}
+      useCentralFrame={!isInStage}
     >
       {!isInStage ? (
         <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 pb-28 space-y-5">
@@ -286,7 +287,7 @@ export default function ChroniclesPage() {
           </Card>
         </main>
       ) : (
-        <div className="h-[100dvh] w-full overflow-hidden">
+        <div className="relative h-full w-full overflow-hidden">
           {errorMessage && (
             <div className="fixed top-16 left-1/2 z-40 w-full max-w-xl -translate-x-1/2 px-4">
               <AlertBanner variant="error">{errorMessage}</AlertBanner>

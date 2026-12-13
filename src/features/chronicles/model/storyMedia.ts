@@ -87,7 +87,7 @@ export function resolveChronicleBackdropImage(
 }
 
 export function resolveChronicleNpcLayerMedia(
-  node: Pick<StoryNode, 'rightCharacterImageUrl'>,
+  node: Pick<StoryNode, 'rightCharacterImageUrl' | 'speakerName'>,
   scene: Pick<ChronicleStageScene, 'rightActor'>,
 ): { src: string | null; isVideo: boolean } {
   const rawRight = node.rightCharacterImageUrl?.trim() ?? '';
@@ -111,6 +111,16 @@ export function resolveChronicleNpcLayerMedia(
         isVideo: /\.(webm|mp4)(\?.*)?$/i.test(resolvedSrc),
       };
     }
+  }
+
+  // Se não há imagem de NPC explícita e o orador é NARRADOR, mantém Cena Solo limpa
+  const normSpeaker = (node.speakerName ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+  if (!normSpeaker || normSpeaker === 'narrador' || normSpeaker === 'o narrador') {
+    return { src: null, isVideo: false };
   }
 
   switch (scene.rightActor) {

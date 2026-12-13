@@ -243,11 +243,14 @@ export function VisualNovelStage({
     if (firstNamedBlock && firstNamedBlock !== 'NARRADOR') {
       return firstNamedBlock;
     }
+    if (defaultSpeaker === 'NARRADOR' && !npcMedia.src) {
+      return 'NARRADOR';
+    }
     if (!rightLabel.isSoloScene && rightLabel.title) {
       return rightLabel.title.toUpperCase();
     }
     return defaultSpeaker;
-  }, [defaultSpeaker, narrativeBlocks, rightLabel.isSoloScene, rightLabel.title]);
+  }, [defaultSpeaker, narrativeBlocks, npcMedia.src, rightLabel.isSoloScene, rightLabel.title]);
 
   const hasRewards = Boolean(
     lastRewards &&
@@ -312,9 +315,9 @@ export function VisualNovelStage({
   ]);
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#07080b] text-[#e7e4dc]">
+    <div className="relative h-full w-full overflow-hidden bg-[#07080b] text-[#e7e4dc]">
       {/* CAMADA 1: Fundo Fullscreen + Vinheta + Atmosfera */}
-      <div className="fixed inset-0 z-0 overflow-hidden bg-[#07080b]">
+      <div className="absolute inset-0 z-0 overflow-hidden bg-[#07080b]">
         <AnimatePresence mode="wait">
           <motion.img
             key={backdropSrc}
@@ -338,7 +341,7 @@ export function VisualNovelStage({
       <div
         aria-hidden="true"
         className={cn(
-          'pointer-events-none fixed inset-0 z-[1] transition-shadow duration-300',
+          'pointer-events-none absolute inset-0 z-[1] transition-shadow duration-300',
           (hunger >= 3 || isPredatorHover) && 'shadow-[inset_0_0_150px_rgba(138,3,3,0.45)]',
         )}
         style={{
@@ -353,7 +356,7 @@ export function VisualNovelStage({
       {/* CAMADA 2: NPC sobre o Cenário com Animação Idle Sutil */}
       <div
         aria-hidden={!npcMedia.src}
-        className="pointer-events-none fixed inset-x-0 bottom-[21%] sm:bottom-[23%] z-10 flex justify-center lg:justify-start lg:pl-[9%] xl:pl-[13%]"
+        className="pointer-events-none absolute inset-x-0 bottom-[28%] sm:bottom-[30%] z-10 flex justify-center lg:justify-start lg:pl-[9%] xl:pl-[13%]"
       >
         <AnimatePresence mode="wait">
           {npcMedia.src && (
@@ -377,7 +380,7 @@ export function VisualNovelStage({
                     loop
                     muted
                     playsInline
-                    className="h-[46vh] max-h-[540px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
+                    className="h-[46vh] max-h-[520px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
                     style={{
                       WebkitMaskImage:
                         'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
@@ -389,7 +392,7 @@ export function VisualNovelStage({
                   <img
                     src={npcMedia.src}
                     alt={rightLabel.title}
-                    className="h-[46vh] max-h-[540px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
+                    className="h-[46vh] max-h-[520px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
                     style={{
                       WebkitMaskImage:
                         'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
@@ -405,9 +408,9 @@ export function VisualNovelStage({
       </div>
 
       {/* CAMADA 4 + CAMADA 3: Shell do Palco (HUD Minimalista no Topo + Bloco Inferior Diálogo/Escolhas) */}
-      <div className="relative z-20 flex h-full w-full flex-col justify-between px-4 pb-3 pt-[62px] sm:px-7 sm:pt-[66px]">
+      <div className="relative z-20 flex h-full w-full flex-col justify-between px-4 pb-3 pt-3 sm:px-7 sm:pt-4">
         {/* CAMADA 4: HUD Minimalista no Topo */}
-        <header className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 py-1">
+        <header className="z-30 flex shrink-0 flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 py-0.5">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -528,7 +531,7 @@ export function VisualNovelStage({
             />
             <GothicCornerOrnaments />
 
-            <div className="relative z-[2] max-h-[168px] overflow-y-auto px-5 pb-4 pt-6 sm:px-7">
+            <div className="relative z-[2] max-h-[145px] overflow-y-auto px-5 pb-3.5 pt-5 sm:px-7">
               <motion.div
                 key={currentNode.id}
                 initial={{ opacity: 0, y: 6 }}
@@ -577,12 +580,7 @@ export function VisualNovelStage({
                 ) : null}
               </div>
 
-              <div
-                className={cn(
-                  'grid gap-2',
-                  currentNode.choices.length >= 3 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1',
-                )}
-              >
+              <div className="flex flex-col gap-1.5">
                 {currentNode.choices.map((choice, idx) => {
                   const hasTest = Boolean(choice.attributeReq || choice.skillReq);
                   const difficulty = choice.difficulty ?? 1;
@@ -659,7 +657,7 @@ export function VisualNovelStage({
                       <div
                         style={{ clipPath: CHAMFER_CLIP }}
                         className={cn(
-                          'flex min-h-[46px] w-full flex-col justify-between gap-2 px-5 py-2 transition-colors sm:flex-row sm:items-center sm:gap-3',
+                          'flex min-h-[40px] w-full flex-col justify-between gap-1.5 px-4 py-1.5 transition-colors sm:flex-row sm:items-center sm:gap-3',
                           predator
                             ? 'bg-gradient-to-b from-[rgba(132,24,24,0.96)] to-[rgba(78,11,11,0.98)] group-hover:from-[rgba(158,28,28,0.98)] group-hover:to-[rgba(96,13,13,0.99)]'
                             : 'bg-gradient-to-b from-[rgba(28,31,39,0.96)] to-[rgba(15,17,22,0.98)] group-hover:from-[rgba(40,43,53,0.98)] group-hover:to-[rgba(22,24,31,0.99)]',
