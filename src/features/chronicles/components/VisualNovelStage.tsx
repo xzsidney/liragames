@@ -225,6 +225,10 @@ export function VisualNovelStage({
     [currentNode, scene],
   );
 
+  const isOpaqueJpg = Boolean(
+    npcMedia.src && /\.jpe?g(\?.*)?$/i.test(npcMedia.src),
+  );
+
   const rightLabel = useMemo(
     () => resolveChronicleRightLabel(currentNode, scene, character?.name),
     [currentNode, scene, character?.name],
@@ -353,61 +357,7 @@ export function VisualNovelStage({
       {/* Clima Leve Sem Bonequinhos */}
       <ChronicleWeatherOverlay atmosphere={scene.atmosphere} />
 
-      {/* CAMADA 2: NPC sobre o Cenário com Animação Idle Sutil */}
-      <div
-        aria-hidden={!npcMedia.src}
-        className="pointer-events-none absolute inset-x-0 bottom-[28%] sm:bottom-[30%] z-10 flex justify-center lg:justify-start lg:pl-[9%] xl:pl-[13%]"
-      >
-        <AnimatePresence mode="wait">
-          {npcMedia.src && (
-            <motion.div
-              key={npcMedia.src}
-              initial={{ opacity: 0, x: -24, y: 14 }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              exit={{ opacity: 0, x: -16 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="relative flex items-end justify-center"
-            >
-              <motion.div
-                animate={{ y: [0, -5, 0], scaleY: [1, 1.008, 1] }}
-                transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
-                className="origin-bottom"
-              >
-                {npcMedia.isVideo ? (
-                  <video
-                    src={npcMedia.src}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="h-[46vh] max-h-[520px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
-                    style={{
-                      WebkitMaskImage:
-                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
-                      maskImage:
-                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
-                    }}
-                  />
-                ) : (
-                  <img
-                    src={npcMedia.src}
-                    alt={rightLabel.title}
-                    className="h-[46vh] max-h-[520px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
-                    style={{
-                      WebkitMaskImage:
-                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
-                      maskImage:
-                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
-                    }}
-                  />
-                )}
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* CAMADA 4 + CAMADA 3: Shell do Palco (HUD Minimalista no Topo + Bloco Inferior Diálogo/Escolhas) */}
+      {/* CAMADA 4 + CAMADA 3 + CAMADA 2 ANCORADA: Shell do Palco */}
       <div className="relative z-20 flex h-full w-full flex-col justify-between px-4 pb-3 pt-3 sm:px-7 sm:pt-4">
         {/* CAMADA 4: HUD Minimalista no Topo */}
         <header className="z-30 flex shrink-0 flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 py-0.5">
@@ -511,13 +461,72 @@ export function VisualNovelStage({
           </div>
         </header>
 
-        {/* CAMADA 3: Bloco Inferior (Caixa de Diálogo com Plaquinha + Div de Escolhas Integrado) */}
+        {/* CAMADA 3: Bloco Inferior (NPC Ancorado Atrás + Caixa de Diálogo + Div de Escolhas) */}
         <main
           aria-label="Narrativa e escolhas"
           className="mt-auto flex w-full max-w-[1040px] flex-col gap-2.5 self-center pb-1 sm:pb-2"
         >
-          {/* Caixa de Diálogo */}
-          <section className="relative flex flex-col border-[1.5px] border-[rgba(212,207,195,0.45)] bg-[rgba(11,12,17,0.93)] shadow-[0_24px_60px_rgba(0,0,0,0.88),inset_0_0_36px_rgba(0,0,0,0.55)] backdrop-blur-md">
+          <div className="relative">
+            {/* CAMADA 2: NPC Ancorado Atrás da Caixa de Diálogo (Enquadramento Meio-Corpo) */}
+            <div
+              aria-hidden={!npcMedia.src}
+              className="pointer-events-none absolute bottom-full left-2 sm:left-6 -mb-8 z-10 flex items-end"
+            >
+              <AnimatePresence mode="wait">
+                {npcMedia.src && (
+                  <motion.div
+                    key={npcMedia.src}
+                    initial={{ opacity: 0, x: -20, y: 12 }}
+                    animate={{ opacity: 1, x: 0, y: 0 }}
+                    exit={{ opacity: 0, x: -12 }}
+                    transition={{ duration: 0.35, ease: 'easeOut' }}
+                    className="relative flex items-end justify-center"
+                  >
+                    <motion.div
+                      animate={{ y: [0, -4, 0], scaleY: [1, 1.008, 1] }}
+                      transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
+                      className={cn(
+                        'origin-bottom',
+                        isOpaqueJpg &&
+                          'overflow-hidden rounded-t-xl border border-[#cbb174]/45 bg-[#0d0e13] shadow-[0_18px_40px_rgba(0,0,0,0.92)]',
+                      )}
+                    >
+                      {npcMedia.isVideo ? (
+                        <video
+                          src={npcMedia.src}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          className="h-[290px] w-[250px] sm:h-[360px] sm:w-[310px] lg:h-[420px] lg:w-[360px] object-cover object-top brightness-[0.94] contrast-[1.04] drop-shadow-[0_14px_30px_rgba(0,0,0,0.9)]"
+                          style={{
+                            WebkitMaskImage:
+                              'linear-gradient(to top, transparent 0%, black 8%, black 100%)',
+                            maskImage:
+                              'linear-gradient(to top, transparent 0%, black 8%, black 100%)',
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={npcMedia.src}
+                          alt={rightLabel.title}
+                          className="h-[290px] w-[250px] sm:h-[360px] sm:w-[310px] lg:h-[420px] lg:w-[360px] object-cover object-top brightness-[0.94] contrast-[1.04] drop-shadow-[0_14px_30px_rgba(0,0,0,0.9)]"
+                          style={{
+                            WebkitMaskImage:
+                              'linear-gradient(to top, transparent 0%, black 8%, black 100%)',
+                            maskImage:
+                              'linear-gradient(to top, transparent 0%, black 8%, black 100%)',
+                          }}
+                        />
+                      )}
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Caixa de Diálogo (z-20 na frente da base do NPC) */}
+            <section className="relative z-20 flex flex-col border-[1.5px] border-[rgba(212,207,195,0.45)] bg-[rgba(11,12,17,0.94)] shadow-[0_24px_60px_rgba(0,0,0,0.9),inset_0_0_36px_rgba(0,0,0,0.55)] backdrop-blur-md">
             {/* Plaquinha do Orador estilo Visual Novel */}
             <div className="absolute -top-4 left-4 z-[5] border-[1.5px] border-[#cbb174]/85 bg-[#121319] px-4 py-1 shadow-[0_6px_18px_rgba(0,0,0,0.75)]">
               <span className="font-serif text-xs font-bold uppercase tracking-[0.14em] text-[#f0d080]">
@@ -559,6 +568,7 @@ export function VisualNovelStage({
               </motion.div>
             </div>
           </section>
+          </div>
 
           {/* Div de Escolhas ou Desfecho logo abaixo do Diálogo */}
           {!currentNode.isEnding ? (
