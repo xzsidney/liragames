@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,19 +18,36 @@ import {
   usePopulationListQuery,
 } from '@/features/gm/api/gmApi';
 import { CreatePopulationModal } from '@/features/gm/components/CreatePopulationModal';
-import { ArenasTab } from '@/features/gm/components/ArenasTab';
-import { DistrictsTab } from '@/features/gm/components/DistrictsTab';
 import {
   GmAccessibilityBar,
   type GmFontScale,
 } from '@/features/gm/components/GmAccessibilityBar';
-import { MissionsTab } from '@/features/gm/components/MissionsTab';
-import { OverviewTab } from '@/features/gm/components/OverviewTab';
 import { PopulationDetailModal } from '@/features/gm/components/PopulationDetailModal';
-import { PopulationTab } from '@/features/gm/components/PopulationTab';
-import { PlayersTab } from '@/features/gm/components/PlayersTab';
-import { StoriesTab } from '@/features/gm/components/StoriesTab';
-import { WorldDirectorTab } from '@/features/gm/components/WorldDirectorTab';
+
+const OverviewTab = lazy(() =>
+  import('@/features/gm/components/OverviewTab').then((m) => ({ default: m.OverviewTab })),
+);
+const PopulationTab = lazy(() =>
+  import('@/features/gm/components/PopulationTab').then((m) => ({ default: m.PopulationTab })),
+);
+const DistrictsTab = lazy(() =>
+  import('@/features/gm/components/DistrictsTab').then((m) => ({ default: m.DistrictsTab })),
+);
+const PlayersTab = lazy(() =>
+  import('@/features/gm/components/PlayersTab').then((m) => ({ default: m.PlayersTab })),
+);
+const MissionsTab = lazy(() =>
+  import('@/features/gm/components/MissionsTab').then((m) => ({ default: m.MissionsTab })),
+);
+const StoriesTab = lazy(() =>
+  import('@/features/gm/components/StoriesTab').then((m) => ({ default: m.StoriesTab })),
+);
+const ArenasTab = lazy(() =>
+  import('@/features/gm/components/ArenasTab').then((m) => ({ default: m.ArenasTab })),
+);
+const WorldDirectorTab = lazy(() =>
+  import('@/features/gm/components/WorldDirectorTab').then((m) => ({ default: m.WorldDirectorTab })),
+);
 import type { GmTabKey, WorldSpeciesType } from '@/features/gm/types/gmTypes';
 import { AppShell } from '@/shared/layout/AppShell';
 import { cn } from '@/shared/lib/cn';
@@ -196,58 +213,66 @@ export default function GmStudioPage() {
           </nav>
 
           {/* Conteúdo da Aba Ativa */}
-          {activeTab === 'overview' && (
-            <OverviewTab
-              onNavigateTab={handleTabChange}
-              onOpenCreateNpc={() => setCreateModalState({ open: true })}
-            />
-          )}
+          <Suspense
+            fallback={
+              <div className="rounded-xl border border-lead bg-charcoal/80 p-10 text-center font-serif text-xs uppercase tracking-widest text-parchment-muted">
+                Carregando módulo do GM Studio...
+              </div>
+            }
+          >
+            {activeTab === 'overview' && (
+              <OverviewTab
+                onNavigateTab={handleTabChange}
+                onOpenCreateNpc={() => setCreateModalState({ open: true })}
+              />
+            )}
 
-          {activeTab === 'population' && (
-            <PopulationTab
-              items={populationItems}
-              counts={populationCounts}
-              isLoading={populationQuery.isLoading}
-              locations={locations}
-              speciesFilter={speciesFilter}
-              onSpeciesFilterChange={setSpeciesFilter}
-              onSelectEntity={(species, id) => setSelectedEntity({ species, id })}
-              onOpenCreate={(districtId) =>
-                setCreateModalState({ open: true, defaultDistrictId: districtId })
-              }
-            />
-          )}
+            {activeTab === 'population' && (
+              <PopulationTab
+                items={populationItems}
+                counts={populationCounts}
+                isLoading={populationQuery.isLoading}
+                locations={locations}
+                speciesFilter={speciesFilter}
+                onSpeciesFilterChange={setSpeciesFilter}
+                onSelectEntity={(species, id) => setSelectedEntity({ species, id })}
+                onOpenCreate={(districtId) =>
+                  setCreateModalState({ open: true, defaultDistrictId: districtId })
+                }
+              />
+            )}
 
-          {activeTab === 'districts' && (
-            <DistrictsTab
-              locations={locations}
-              populationItems={populationItems}
-              isLoading={locationsQuery.isLoading || populationQuery.isLoading}
-              onSelectEntity={(species, id) => setSelectedEntity({ species, id })}
-              onOpenCreate={(districtId) =>
-                setCreateModalState({ open: true, defaultDistrictId: districtId })
-              }
-            />
-          )}
+            {activeTab === 'districts' && (
+              <DistrictsTab
+                locations={locations}
+                populationItems={populationItems}
+                isLoading={locationsQuery.isLoading || populationQuery.isLoading}
+                onSelectEntity={(species, id) => setSelectedEntity({ species, id })}
+                onOpenCreate={(districtId) =>
+                  setCreateModalState({ open: true, defaultDistrictId: districtId })
+                }
+              />
+            )}
 
-          {activeTab === 'players' && (
-            <PlayersTab
-              locations={locations}
-              onSelectEntity={(species, id) => setSelectedEntity({ species, id })}
-            />
-          )}
+            {activeTab === 'players' && (
+              <PlayersTab
+                locations={locations}
+                onSelectEntity={(species, id) => setSelectedEntity({ species, id })}
+              />
+            )}
 
-          {activeTab === 'missions' && (
-            <MissionsTab locations={locations} populationItems={populationItems} />
-          )}
+            {activeTab === 'missions' && (
+              <MissionsTab locations={locations} populationItems={populationItems} />
+            )}
 
-          {activeTab === 'stories' && (
-            <StoriesTab locations={locations} populationItems={populationItems} />
-          )}
+            {activeTab === 'stories' && (
+              <StoriesTab locations={locations} populationItems={populationItems} />
+            )}
 
-          {activeTab === 'arenas' && <ArenasTab />}
+            {activeTab === 'arenas' && <ArenasTab />}
 
-          {activeTab === 'world-director' && <WorldDirectorTab locations={locations} />}
+            {activeTab === 'world-director' && <WorldDirectorTab locations={locations} />}
+          </Suspense>
         </div>
 
         {/* Modais Globais dentro do escopo de acessibilidade */}

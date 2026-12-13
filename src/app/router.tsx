@@ -6,6 +6,7 @@ import {
   ProtectedRoute,
   RoleRoute,
 } from '@/features/auth/components/RouteGuards';
+import { RouteErrorFallback } from '@/shared/components/AppErrorBoundary';
 
 const CHUNK_RELOAD_KEY = 'lira_chunk_reloaded_at';
 
@@ -72,9 +73,11 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: withSuspense(<HomePage />),
+    errorElement: <RouteErrorFallback />,
   },
   {
     element: <GuestRoute />,
+    errorElement: <RouteErrorFallback />,
     children: [
       {
         path: '/login',
@@ -88,6 +91,7 @@ export const router = createBrowserRouter([
   },
   {
     element: <ProtectedRoute />,
+    errorElement: <RouteErrorFallback />,
     children: [
       {
         path: '/jogar',

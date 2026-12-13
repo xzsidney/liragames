@@ -433,16 +433,36 @@ export function ArenaView({
 
   const nextIdRef = useRef(10);
   const isAnimatingRef = useRef(false);
+  const unitsRef = useRef<CombatUnit[]>(units);
+  unitsRef.current = units;
+  const activeTimeoutsRef = useRef<Set<number>>(new Set());
+
+  const scheduleTimeout = useCallback((fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      activeTimeoutsRef.current.delete(id);
+      fn();
+    }, delayMs);
+    activeTimeoutsRef.current.add(id);
+    return id;
+  }, []);
+
+  useEffect(() => {
+    const timeouts = activeTimeoutsRef.current;
+    return () => {
+      timeouts.forEach((id) => window.clearTimeout(id));
+      timeouts.clear();
+    };
+  }, []);
 
   const addFloatingText = useCallback(
     (unitId: string, text: string, tone: FloatingText['tone']) => {
       const id = nextIdRef.current++;
       setFloatingTexts((prev) => [...prev.slice(-8), { id, unitId, text, tone }]);
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         setFloatingTexts((prev) => prev.filter((f) => f.id !== id));
       }, 1300);
     },
-    [],
+    [scheduleTimeout],
   );
 
   const appendLog = useCallback(
@@ -481,64 +501,74 @@ export function ArenaView({
     }
   }, [playerUnit?.alive, enemyUnits, battleOutcome]);
 
-  // ATB Tick Loop
+  // ATB Tick Loop (pure computation outside React updater for StrictMode safety)
   useEffect(() => {
     if (isPaused || activeUnitId || battleOutcome) return;
 
     const timer = window.setInterval(() => {
-      setUnits((prev) => {
-        const clone = prev.map((u) => ({ ...u }));
-        let readyUnit: CombatUnit | null = null;
-        let maxAtb = -1;
+      const prev = unitsRef.current;
+      const clone = prev.map((u) => ({
+        ...u,
+        cooldowns: { ...u.cooldowns },
+        statuses: u.statuses.map((s) => ({ ...s })),
+      }));
+      let readyUnit: CombatUnit | null = null;
+      let maxAtb = -1;
 
-        for (const u of clone) {
-          if (!u.alive) continue;
-          const speed = computeEffectiveSpeed(u);
-          u.atb += (speed / 45) * speedMultiplier;
-          if (u.atb >= 100 && u.atb > maxAtb) {
-            maxAtb = u.atb;
-            readyUnit = u;
-          }
+      for (const u of clone) {
+        if (!u.alive) continue;
+        const speed = computeEffectiveSpeed(u);
+        u.atb += (speed / 45) * speedMultiplier;
+        if (u.atb >= 100 && u.atb > maxAtb) {
+          maxAtb = u.atb;
+          readyUnit = u;
+        }
+      }
+
+      if (readyUnit) {
+        readyUnit.atb = 100;
+        for (const key of Object.keys(readyUnit.cooldowns)) {
+          if (readyUnit.cooldowns[key] > 0) readyUnit.cooldowns[key] -= 1;
+        }
+        const wasStunned = readyUnit.statuses.some((s) => s.id === 'STUNNED');
+        readyUnit.statuses = readyUnit.statuses
+          .map((s) => ({ ...s, turns: s.turns - 1 }))
+          .filter((s) => s.turns > 0);
+
+        if (wasStunned) {
+          readyUnit.atb = 0;
+          unitsRef.current = clone;
+          setUnits(clone);
+          addFloatingText(readyUnit.id, 'ATORDOADO!', 'status');
+          appendLog(readyUnit.name, 'Atordoado', 'Perdeu o turno ao completar 100% ATB.', 'normal');
+          return;
         }
 
-        if (readyUnit) {
-          readyUnit.atb = 100;
-          for (const key of Object.keys(readyUnit.cooldowns)) {
-            if (readyUnit.cooldowns[key] > 0) readyUnit.cooldowns[key] -= 1;
-          }
-          const wasStunned = readyUnit.statuses.some((s) => s.id === 'STUNNED');
-          readyUnit.statuses = readyUnit.statuses
-            .map((s) => ({ ...s, turns: s.turns - 1 }))
-            .filter((s) => s.turns > 0);
+        unitsRef.current = clone;
+        setUnits(clone);
+        setActiveUnitId(readyUnit.id);
 
-          if (wasStunned) {
-            readyUnit.atb = 0;
-            addFloatingText(readyUnit.id, 'ATORDOADO!', 'status');
-            appendLog(readyUnit.name, 'Atordoado', 'Perdeu o turno ao completar 100% ATB.', 'normal');
-            return clone;
-          }
-
-          setActiveUnitId(readyUnit.id);
-          if (readyUnit.faction === 'player') {
-            const firstReadySkill =
-              readyUnit.skillsDeck.find(
-                (s) => (readyUnit.cooldowns[s.id] ?? 0) === 0 && canUseSkillWithGear(readyUnit, s).allowed,
-              ) ?? readyUnit.skillsDeck[0];
-            setSelectedSkillId(firstReadySkill?.id ?? null);
-            const validEnemy = clone.find(
-              (e) =>
-                e.faction === 'enemy' &&
-                e.alive &&
-                !e.statuses.some((st) => st.id === 'OBFUSCATED'),
-            );
-            setSelectedTargetId(
-              validEnemy?.id ?? clone.find((e) => e.faction === 'enemy' && e.alive)?.id ?? null,
-            );
-          }
+        if (readyUnit.faction === 'player') {
+          const firstReadySkill =
+            readyUnit.skillsDeck.find(
+              (s) => (readyUnit.cooldowns[s.id] ?? 0) === 0 && canUseSkillWithGear(readyUnit, s).allowed,
+            ) ?? readyUnit.skillsDeck[0];
+          setSelectedSkillId(firstReadySkill?.id ?? null);
+          const validEnemy = clone.find(
+            (e) =>
+              e.faction === 'enemy' &&
+              e.alive &&
+              !e.statuses.some((st) => st.id === 'OBFUSCATED'),
+          );
+          setSelectedTargetId(
+            validEnemy?.id ?? clone.find((e) => e.faction === 'enemy' && e.alive)?.id ?? null,
+          );
         }
+        return;
+      }
 
-        return clone;
-      });
+      unitsRef.current = clone;
+      setUnits(clone);
     }, 65);
 
     return () => window.clearInterval(timer);
@@ -547,6 +577,7 @@ export function ArenaView({
   const triggerLungeAndImpact = useCallback(
     (actorId: string, targetIds: string[], isSelfSkill: boolean) => {
       isAnimatingRef.current = true;
+      const currentEnemies = unitsRef.current.filter((u) => u.faction === 'enemy');
       let dx = 0;
       let dy = 0;
 
@@ -554,13 +585,13 @@ export function ArenaView({
         dx = 0;
         dy = -16;
       } else if (actorId === playerUnit.id) {
-        const tgtIdx = enemyUnits.findIndex((e) => e.id === targetIds[0]);
-        const tgtSlot = getEnemySlot(Math.max(0, tgtIdx), enemyUnits.length);
+        const tgtIdx = currentEnemies.findIndex((e) => e.id === targetIds[0]);
+        const tgtSlot = getEnemySlot(Math.max(0, tgtIdx), currentEnemies.length);
         dx = Math.round((tgtSlot.leftPct - PLAYER_SLOT.leftPct) * 2.3);
         dy = Math.round((PLAYER_SLOT.bottomPct - tgtSlot.bottomPct) * 1.8);
       } else {
-        const actorIdx = enemyUnits.findIndex((e) => e.id === actorId);
-        const actorSlot = getEnemySlot(Math.max(0, actorIdx), enemyUnits.length);
+        const actorIdx = currentEnemies.findIndex((e) => e.id === actorId);
+        const actorSlot = getEnemySlot(Math.max(0, actorIdx), currentEnemies.length);
         dx = Math.round((PLAYER_SLOT.leftPct - actorSlot.leftPct) * 2.3);
         dy = Math.round((actorSlot.bottomPct - PLAYER_SLOT.bottomPct) * 1.8);
       }
@@ -568,211 +599,210 @@ export function ArenaView({
       setLungingAction({ actorId, dx, dy });
 
       if (!isSelfSkill && targetIds.length > 0) {
-        window.setTimeout(() => {
+        scheduleTimeout(() => {
           setHitUnitIds(targetIds);
         }, 110);
       }
 
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         setLungingAction(null);
       }, 260);
 
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         setHitUnitIds([]);
         isAnimatingRef.current = false;
       }, 420);
     },
-    [enemyUnits, playerUnit.id],
+    [playerUnit.id, scheduleTimeout],
   );
 
   const executeSkill = useCallback(
     (actorId: string, skill: CombatSkillDef, targetId: string | null, useWpReroll = false) => {
       if (isAnimatingRef.current) return;
+      const prev = unitsRef.current;
+      const clone: CombatUnit[] = prev.map((u) => ({
+        ...u,
+        cooldowns: { ...u.cooldowns },
+        statuses: u.statuses.map((s) => ({ ...s })),
+      }));
+
+      const actor = clone.find((u) => u.id === actorId);
+      if (!actor || !actor.alive) return;
+
       soundFx.playDiceRoll();
 
       const isSelfOrAlly = skill.targetType === 'SELF' || skill.targetType === 'ALL_ALLIES';
       const predictedTargets = isSelfOrAlly
         ? [actorId]
         : skill.targetType === 'ALL_ENEMIES'
-          ? units.filter((u) => u.faction !== (actorId === playerUnit.id ? 'player' : 'enemy') && u.alive).map((u) => u.id)
+          ? clone.filter((u) => u.faction !== actor.faction && u.alive).map((u) => u.id)
           : targetId
             ? [targetId]
             : [];
 
       triggerLungeAndImpact(actorId, predictedTargets, isSelfOrAlly);
 
-      setUnits((prev) => {
-        const clone: CombatUnit[] = prev.map((u) => ({
-          ...u,
-          cooldowns: { ...u.cooldowns },
-          statuses: u.statuses.map((s) => ({ ...s })),
-        }));
+      if (skill.targetType === 'SINGLE_ENEMY' || skill.targetType === 'ALL_ENEMIES') {
+        actor.statuses = actor.statuses.filter((s) => s.id !== 'OBFUSCATED');
+      }
 
-        const actor = clone.find((u) => u.id === actorId);
-        if (!actor || !actor.alive) return prev;
+      if (useWpReroll && actor.willpowerDamage < actor.maxWillpower) {
+        actor.willpowerDamage += 1;
+      }
 
-        if (skill.targetType === 'SINGLE_ENEMY' || skill.targetType === 'ALL_ENEMIES') {
-          actor.statuses = actor.statuses.filter((s) => s.id !== 'OBFUSCATED');
+      let rouseResult: RouseCheckResult | undefined;
+      if (skill.rouseCost > 0) {
+        rouseResult = performRouseCheck(actor);
+        if (rouseResult.hungerIncreased) {
+          addFloatingText(actor.id, '+1 FOME', 'status');
         }
+      }
 
-        if (useWpReroll && actor.willpowerDamage < actor.maxWillpower) {
-          actor.willpowerDamage += 1;
+      if (skill.cooldownTurns > 0) {
+        actor.cooldowns[skill.id] = skill.cooldownTurns;
+      }
+
+      let targets: CombatUnit[] = [];
+      if (isSelfOrAlly) {
+        targets = [actor];
+      } else if (skill.targetType === 'ALL_ENEMIES') {
+        targets = clone.filter((u) => u.faction !== actor.faction && u.alive);
+      } else {
+        const single = clone.find((u) => u.id === targetId && u.alive);
+        if (single) targets = [single];
+      }
+
+      const targetDifficulty =
+        targets.length > 0 && !isSelfOrAlly ? Math.max(1, targets[0].level) : 1;
+
+      const pool = getSkillDicePool(actor, skill);
+      const attackRoll = rollV5DicePool(pool, actor.hunger, targetDifficulty, useWpReroll);
+      let damageLabel = 'Efeito Tático';
+
+      if (isSelfOrAlly) {
+        soundFx.playDiscipline();
+        if (skill.atbShift > 0) {
+          actor.atb = Math.min(95, actor.atb + skill.atbShift);
+          addFloatingText(actor.id, `+${skill.atbShift}% ATB`, 'heal');
         }
-
-        let rouseResult: RouseCheckResult | undefined;
-        if (skill.rouseCost > 0) {
-          rouseResult = performRouseCheck(actor);
-          if (rouseResult.hungerIncreased) {
-            addFloatingText(actor.id, '+1 FOME', 'status');
-          }
+        if (skill.statusEffect) {
+          actor.statuses = actor.statuses.filter((s) => s.id !== skill.statusEffect);
+          actor.statuses.push({
+            id: skill.statusEffect,
+            label: getStatusLabel(skill.statusEffect),
+            turns: Math.max(1, skill.statusDuration || 2),
+            value: skill.statusValue ? Number(skill.statusValue) : undefined,
+            isBuff: true,
+          });
+          addFloatingText(actor.id, `${getStatusLabel(skill.statusEffect).toUpperCase()}!`, 'status');
         }
+        damageLabel = skill.statusEffect ? getStatusLabel(skill.statusEffect) : `+${skill.atbShift}% ATB`;
+        appendLog(
+          actor.name,
+          skill.name,
+          `Ativou ${skill.name} (${attackRoll.totalSuccesses} sucessos).`,
+          'normal',
+        );
+      } else {
+        for (const tgt of targets) {
+          const difficulty = Math.max(1, tgt.level);
+          const hit = attackRoll.totalSuccesses >= difficulty;
+          const netSuccesses = hit ? 1 + (attackRoll.totalSuccesses - difficulty) : 0;
 
-        if (skill.cooldownTurns > 0) {
-          actor.cooldowns[skill.id] = skill.cooldownTurns;
-        }
-
-        let targets: CombatUnit[] = [];
-        if (isSelfOrAlly) {
-          targets = [actor];
-        } else if (skill.targetType === 'ALL_ENEMIES') {
-          targets = clone.filter((u) => u.faction !== actor.faction && u.alive);
-        } else {
-          const single = clone.find((u) => u.id === targetId && u.alive);
-          if (single) targets = [single];
-        }
-
-        const targetDifficulty =
-          targets.length > 0 && !isSelfOrAlly ? Math.max(1, targets[0].level) : 1;
-
-        const pool = getSkillDicePool(actor, skill);
-        const attackRoll = rollV5DicePool(pool, actor.hunger, targetDifficulty, useWpReroll);
-        let damageLabel = 'Efeito Tático';
-
-        if (isSelfOrAlly) {
-          soundFx.playDiscipline();
-          if (skill.atbShift > 0) {
-            actor.atb = Math.min(95, actor.atb + skill.atbShift);
-            addFloatingText(actor.id, `+${skill.atbShift}% ATB`, 'heal');
-          }
-          if (skill.statusEffect) {
-            actor.statuses = actor.statuses.filter((s) => s.id !== skill.statusEffect);
-            actor.statuses.push({
-              id: skill.statusEffect,
-              label: getStatusLabel(skill.statusEffect),
-              turns: Math.max(1, skill.statusDuration || 2),
-              value: skill.statusValue ? Number(skill.statusValue) : undefined,
-              isBuff: true,
-            });
-            addFloatingText(actor.id, `${getStatusLabel(skill.statusEffect).toUpperCase()}!`, 'status');
-          }
-          damageLabel = skill.statusEffect ? getStatusLabel(skill.statusEffect) : `+${skill.atbShift}% ATB`;
-          appendLog(
-            actor.name,
-            skill.name,
-            `Ativou ${skill.name} (${attackRoll.totalSuccesses} sucessos).`,
-            'normal',
-          );
-        } else {
-          for (const tgt of targets) {
-            const difficulty = Math.max(1, tgt.level);
-            const hit = attackRoll.totalSuccesses >= difficulty;
-            const netSuccesses = hit ? 1 + (attackRoll.totalSuccesses - difficulty) : 0;
-
-            if (netSuccesses > 0) {
-              const rawDmg = computeSkillDamage(actor, skill, netSuccesses);
-              const isFixedOne = skill.damageFormula === 'FIXED_1';
-              if (skill.damageType !== 'NONE') {
-                const dmgRes = applyV5Damage(tgt, rawDmg, skill.damageType, isFixedOne);
-                soundFx.playHit(skill.damageType === 'AGGRAVATED');
-                const tone =
-                  skill.damageType === 'AGGRAVATED'
-                    ? 'aggravated'
-                    : attackRoll.isMessyCritical || attackRoll.critPairs > 0
-                      ? 'crit'
-                      : 'superficial';
-                const unitLabel =
-                  skill.damageType === 'AGGRAVATED'
-                    ? 'AGR!'
-                    : skill.damageType === 'WILLPOWER'
-                      ? 'FdV'
-                      : 'SUP';
-                addFloatingText(tgt.id, `-${dmgRes.applied} ${unitLabel}`, tone);
-                if (attackRoll.isMessyCritical || attackRoll.critPairs > 0) {
-                  addFloatingText(tgt.id, 'CRÍTICO!', 'crit');
-                }
-                damageLabel = `${dmgRes.applied} dano`;
-              }
-
-              if (skill.atbShift < 0) {
-                tgt.atb = Math.max(0, tgt.atb + skill.atbShift);
-                addFloatingText(tgt.id, `${skill.atbShift}% ATB`, 'status');
-              }
-              if (skill.atbShift > 0) {
-                actor.atb = Math.min(95, actor.atb + skill.atbShift);
-                addFloatingText(actor.id, `+ATB`, 'heal');
-              }
-
-              if (skill.statusEffect && tgt.alive) {
-                tgt.statuses = tgt.statuses.filter((s) => s.id !== skill.statusEffect);
-                tgt.statuses.push({
-                  id: skill.statusEffect,
-                  label: getStatusLabel(skill.statusEffect),
-                  turns: Math.max(1, skill.statusDuration || 2),
-                  value: skill.statusValue ? Number(skill.statusValue) : undefined,
-                  isBuff: false,
-                });
-                addFloatingText(tgt.id, `${getStatusLabel(skill.statusEffect).toUpperCase()}!`, 'status');
-              }
-
-              appendLog(
-                actor.name,
-                skill.name,
-                `Acertou ${tgt.name} (${attackRoll.totalSuccesses} suc. / Dif.${difficulty}) → ${damageLabel}.`,
+          if (netSuccesses > 0) {
+            const rawDmg = computeSkillDamage(actor, skill, netSuccesses);
+            const isFixedOne = skill.damageFormula === 'FIXED_1';
+            if (skill.damageType !== 'NONE') {
+              const dmgRes = applyV5Damage(tgt, rawDmg, skill.damageType, isFixedOne);
+              soundFx.playHit(skill.damageType === 'AGGRAVATED');
+              const tone =
                 skill.damageType === 'AGGRAVATED'
                   ? 'aggravated'
-                  : attackRoll.isMessyCritical
+                  : attackRoll.isMessyCritical || attackRoll.critPairs > 0
                     ? 'crit'
-                    : 'normal',
-              );
-            } else {
-              addFloatingText(tgt.id, 'ESQUIVOU', 'miss');
-              damageLabel = 'Esquivou';
-              appendLog(
-                actor.name,
-                skill.name,
-                `Errou ${tgt.name} (${attackRoll.totalSuccesses} suc. / Dif.${difficulty}).`,
-                attackRoll.isBestialFailure ? 'bestial' : 'normal',
-              );
+                    : 'superficial';
+              const unitLabel =
+                skill.damageType === 'AGGRAVATED'
+                  ? 'AGR!'
+                  : skill.damageType === 'WILLPOWER'
+                    ? 'FdV'
+                    : 'SUP';
+              addFloatingText(tgt.id, `-${dmgRes.applied} ${unitLabel}`, tone);
+              if (attackRoll.isMessyCritical || attackRoll.critPairs > 0) {
+                addFloatingText(tgt.id, 'CRÍTICO!', 'crit');
+              }
+              damageLabel = `${dmgRes.applied} dano`;
             }
+
+            if (skill.atbShift < 0) {
+              tgt.atb = Math.max(0, tgt.atb + skill.atbShift);
+              addFloatingText(tgt.id, `${skill.atbShift}% ATB`, 'status');
+            }
+            if (skill.atbShift > 0) {
+              actor.atb = Math.min(95, actor.atb + skill.atbShift);
+              addFloatingText(actor.id, `+ATB`, 'heal');
+            }
+
+            if (skill.statusEffect && tgt.alive) {
+              tgt.statuses = tgt.statuses.filter((s) => s.id !== skill.statusEffect);
+              tgt.statuses.push({
+                id: skill.statusEffect,
+                label: getStatusLabel(skill.statusEffect),
+                turns: Math.max(1, skill.statusDuration || 2),
+                value: skill.statusValue ? Number(skill.statusValue) : undefined,
+                isBuff: false,
+              });
+              addFloatingText(tgt.id, `${getStatusLabel(skill.statusEffect).toUpperCase()}!`, 'status');
+            }
+
+            appendLog(
+              actor.name,
+              skill.name,
+              `Acertou ${tgt.name} (${attackRoll.totalSuccesses} suc. / Dif.${difficulty}) → ${damageLabel}.`,
+              skill.damageType === 'AGGRAVATED'
+                ? 'aggravated'
+                : attackRoll.isMessyCritical
+                  ? 'crit'
+                  : 'normal',
+            );
+          } else {
+            addFloatingText(tgt.id, 'ESQUIVOU', 'miss');
+            damageLabel = 'Esquivou';
+            appendLog(
+              actor.name,
+              skill.name,
+              `Errou ${tgt.name} (${attackRoll.totalSuccesses} suc. / Dif.${difficulty}).`,
+              attackRoll.isBestialFailure ? 'bestial' : 'normal',
+            );
           }
         }
+      }
 
-        if (!isSelfOrAlly) {
-          actor.atb = skill.atbShift > 0 ? Math.min(50, skill.atbShift) : 0;
-        } else {
-          actor.atb = skill.atbShift > 0 ? Math.min(60, skill.atbShift) : 0;
-        }
+      if (!isSelfOrAlly) {
+        actor.atb = skill.atbShift > 0 ? Math.min(50, skill.atbShift) : 0;
+      } else {
+        actor.atb = skill.atbShift > 0 ? Math.min(60, skill.atbShift) : 0;
+      }
 
-        setLastRoll({
-          id: nextIdRef.current++,
-          actorName: actor.name,
-          targetName: targets.map((t) => t.name.split(',')[0]).join(', ') || actor.name,
-          skillName: skill.name,
-          discipline: skill.disciplineSlug || 'Básica',
-          attackRoll,
-          targetDifficulty: isSelfOrAlly ? undefined : targetDifficulty,
-          rouseResult,
-          damageLabel,
-        });
-
-        return clone;
+      unitsRef.current = clone;
+      setUnits(clone);
+      setLastRoll({
+        id: nextIdRef.current++,
+        actorName: actor.name,
+        targetName: targets.map((t) => t.name.split(',')[0]).join(', ') || actor.name,
+        skillName: skill.name,
+        discipline: skill.disciplineSlug || 'Básica',
+        attackRoll,
+        targetDifficulty: isSelfOrAlly ? undefined : targetDifficulty,
+        rouseResult,
+        damageLabel,
       });
 
       setTurnCounter((t) => t + 1);
       setActiveUnitId(null);
       setWillpowerRerollArmed(false);
     },
-    [addFloatingText, appendLog, playerUnit.id, triggerLungeAndImpact, units],
+    [addFloatingText, appendLog, triggerLungeAndImpact],
   );
 
   // Enemy AI turn

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { characterQueryKeys } from '@/features/character/hooks/useCharacterGame';
 import {
   equipCombatDeck,
   fetchCharacterCombatSkills,
@@ -26,7 +27,7 @@ export function useUnlockCombatSkillMutation(characterId: string) {
       unlockCombatSkill({ characterId, combatSkillId }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['combatSkills', characterId] });
-      void qc.invalidateQueries({ queryKey: ['character', characterId] });
+      void qc.invalidateQueries({ queryKey: characterQueryKeys.detail(characterId) });
     },
   });
 }
@@ -53,8 +54,8 @@ export function useFinishCombatMutation(characterId: string) {
   return useMutation({
     mutationFn: (payload: CombatFinishRequest) => finishCombatSession(payload),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['character', characterId] });
-      void qc.invalidateQueries({ queryKey: ['activeMission', characterId] });
+      void qc.invalidateQueries({ queryKey: characterQueryKeys.detail(characterId) });
+      void qc.invalidateQueries({ queryKey: characterQueryKeys.activeMission(characterId) });
     },
   });
 }

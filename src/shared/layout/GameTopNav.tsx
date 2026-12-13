@@ -26,7 +26,7 @@ import {
   sortRadarZones,
 } from '@/features/character/model/radarMapping';
 import type { RadarLocationNode } from '@/features/character/types/characterDetail';
-import type { GameShellTab } from '@/shared/layout/GameBottomNav';
+export type GameShellTab = 'map' | 'refuge' | 'chronicles' | 'sheet' | 'rumors';
 import { cn } from '@/shared/lib/cn';
 import { resolveMediaUrl } from '@/shared/lib/media';
 

@@ -978,12 +978,27 @@ export function MissionLiveStageCanvas({
         }
       }
 
-      rafId = window.requestAnimationFrame(render);
+      if (!prefersReducedMotion && !document.hidden) {
+        rafId = window.requestAnimationFrame(render);
+      }
     };
 
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && !prefersReducedMotion) {
+        window.cancelAnimationFrame(rafId);
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     rafId = window.requestAnimationFrame(render);
 
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
     };

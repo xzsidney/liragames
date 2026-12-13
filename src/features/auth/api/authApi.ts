@@ -59,6 +59,7 @@ export interface ProfilePayload {
   id: string;
   name: string;
   email: string;
+  role?: UserRole;
   createdAt?: string;
 }
 

@@ -26,15 +26,19 @@ export function ProtectedRoute() {
   useEffect(() => {
     if (profileQuery.data && user) {
       const incoming = profileQuery.data;
-      if (incoming.name !== user.name || incoming.email !== user.email) {
+      const nextRole = incoming.role ?? user.role;
+      if (
+        incoming.name !== user.name ||
+        incoming.email !== user.email ||
+        nextRole !== user.role
+      ) {
         setUser({
           ...user,
           id: incoming.id || user.id,
           name: incoming.name || user.name,
           email: incoming.email || user.email,
           createdAt: incoming.createdAt ?? user.createdAt,
-          // Preserva explicitamente a role local pois /api/auth/profile não a retorna
-          role: user.role,
+          role: nextRole,
         });
       }
     }

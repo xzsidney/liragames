@@ -24,8 +24,13 @@ export const characterQueryKeys = {
   detail: (characterId: string) => ['character-detail', characterId] as const,
   nightStatus: (characterId: string) => ['night-status', characterId] as const,
   radarLocations: (characterId: string) => ['radar-locations', characterId] as const,
-  availableMissions: (characterId?: string, discoveredOnly?: boolean) =>
-    ['available-idle-missions', characterId ?? 'all', discoveredOnly ? 'discovered' : 'all'] as const,
+  availableMissions: (characterId?: string, discoveredOnly?: boolean, category?: string) =>
+    [
+      'available-idle-missions',
+      characterId ?? 'all',
+      discoveredOnly ? 'discovered' : 'all',
+      category ?? 'all',
+    ] as const,
   activeMission: (characterId: string) => ['active-idle-mission', characterId] as const,
   activities: (characterId: string) => ['character-activities', characterId] as const,
   statusTags: (characterId: string) => ['character-status-tags', characterId] as const,
@@ -62,7 +67,11 @@ export function useAvailableMissionsQuery(params?: {
   category?: string;
 }) {
   return useQuery({
-    queryKey: characterQueryKeys.availableMissions(params?.characterId, params?.discoveredOnly),
+    queryKey: characterQueryKeys.availableMissions(
+      params?.characterId,
+      params?.discoveredOnly,
+      params?.category,
+    ),
     queryFn: () => fetchAvailableMissions(params),
     staleTime: 60_000,
   });

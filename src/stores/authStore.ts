@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { queryClient } from '@/app/queryClient';
 import type { AuthUser, UserRole } from '@/shared/types/auth';
 
 interface AuthState {
@@ -30,12 +31,14 @@ export const useAuthStore = create<AuthState>()(
           user,
           isAuthenticated: Boolean(token && user),
         }),
-      logout: () =>
+      logout: () => {
+        queryClient.clear();
         set({
           token: null,
           user: null,
           isAuthenticated: false,
-        }),
+        });
+      },
       setUser: (user) => set({ user }),
     }),
     {

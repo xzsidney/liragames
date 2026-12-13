@@ -13,8 +13,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AppShell } from '@/shared/layout/AppShell';
-import type { GameShellTab } from '@/shared/layout/GameBottomNav';
 import { GameShell } from '@/shared/layout/GameShell';
+import type { GameShellTab } from '@/shared/layout/GameTopNav';
 import { Badge } from '@/shared/ui/Badge';
 import { BrandLogo } from '@/shared/ui/BrandLogo';
 import { buttonVariants } from '@/shared/ui/Button';

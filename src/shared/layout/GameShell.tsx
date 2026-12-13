@@ -10,10 +10,10 @@ import {
   extractHavenRefugeTypeId,
   resolveActiveRefugeVisualTier,
 } from '@/features/character/model/refugeVisuals';
-import type { GameShellTab } from '@/shared/layout/GameBottomNav';
 import { GameCentralFrame } from '@/shared/layout/GameCentralFrame';
 import {
   GameTopNav,
+  type GameShellTab,
   type RefugeModalAction,
   type TopNavActionItem,
 } from '@/shared/layout/GameTopNav';
