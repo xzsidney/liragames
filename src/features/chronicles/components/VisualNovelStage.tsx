@@ -21,9 +21,8 @@ import { calculateExactV5Chance } from '@/features/chronicles/model/chroniclePro
 import { mapStoryNodeToStageScene } from '@/features/chronicles/model/chronicleStageMapper';
 import {
   resolveChronicleBackdropImage,
-  resolveChroniclePlayerPortrait,
+  resolveChronicleNpcLayerMedia,
   resolveChronicleRightLabel,
-  resolveChronicleRightPortrait,
 } from '@/features/chronicles/model/storyMedia';
 import type {
   StoryAdventureSummary,
@@ -135,6 +134,20 @@ interface ParsedNarrativeBlock {
   text: string;
 }
 
+function renderHighlightedNarrative(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#f0d080]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
 function parseNarrativeParagraphs(
   narrativeText: string,
   defaultSpeaker: string,
@@ -207,13 +220,8 @@ export function VisualNovelStage({
     [currentNode, scene],
   );
 
-  const playerPortraitSrc = useMemo(
-    () => resolveChroniclePlayerPortrait(character),
-    [character],
-  );
-
-  const rightPortraitSrc = useMemo(
-    () => resolveChronicleRightPortrait(currentNode, scene),
+  const npcMedia = useMemo(
+    () => resolveChronicleNpcLayerMedia(currentNode, scene),
     [currentNode, scene],
   );
 
@@ -229,6 +237,17 @@ export function VisualNovelStage({
     () => parseNarrativeParagraphs(currentNode.narrativeText, defaultSpeaker),
     [currentNode.narrativeText, defaultSpeaker],
   );
+
+  const speakerBadgeLabel = useMemo(() => {
+    const firstNamedBlock = narrativeBlocks.find((b) => b.speaker)?.speaker;
+    if (firstNamedBlock && firstNamedBlock !== 'NARRADOR') {
+      return firstNamedBlock;
+    }
+    if (!rightLabel.isSoloScene && rightLabel.title) {
+      return rightLabel.title.toUpperCase();
+    }
+    return defaultSpeaker;
+  }, [defaultSpeaker, narrativeBlocks, rightLabel.isSoloScene, rightLabel.title]);
 
   const hasRewards = Boolean(
     lastRewards &&
@@ -294,63 +313,156 @@ export function VisualNovelStage({
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#07080b] text-[#e7e4dc]">
-      {/* Camada 1: Fundo Fullscreen */}
+      {/* CAMADA 1: Fundo Fullscreen + Vinheta + Atmosfera */}
       <div className="fixed inset-0 z-0 overflow-hidden bg-[#07080b]">
-        <img
-          src={backdropSrc}
-          alt={scene.backdropLabel}
-          className={cn(
-            'h-full w-full scale-[1.03] object-cover object-center transition-opacity duration-500',
-            scene.backdrop === 'sewer'
-              ? 'brightness-[0.4] contrast-[1.12] hue-rotate-[65deg] saturate-[0.7]'
-              : 'brightness-[0.45] contrast-[1.08] saturate-[0.92]',
-          )}
-        />
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={backdropSrc}
+            src={backdropSrc}
+            alt={scene.backdropLabel}
+            initial={{ opacity: 0.4 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0.4 }}
+            transition={{ duration: 0.45 }}
+            className={cn(
+              'h-full w-full scale-[1.02] object-cover object-center',
+              scene.backdrop === 'sewer'
+                ? 'brightness-[0.72] contrast-[1.1] hue-rotate-[55deg] saturate-[0.78]'
+                : 'brightness-[0.82] contrast-[1.04] saturate-[0.96]',
+            )}
+          />
+        </AnimatePresence>
       </div>
 
-      {/* Camada 2: Vinheta Radial + Halo Carmesim se Fome >= 3 */}
+      {/* Vinheta cinematográfica + halo carmesim se Fome >= 3 ou decisão predadora */}
       <div
         aria-hidden="true"
         className={cn(
           'pointer-events-none fixed inset-0 z-[1] transition-shadow duration-300',
-          hunger >= 3 && 'shadow-[inset_0_0_140px_rgba(138,3,3,0.42)]',
+          (hunger >= 3 || isPredatorHover) && 'shadow-[inset_0_0_150px_rgba(138,3,3,0.45)]',
         )}
         style={{
           background:
-            'radial-gradient(ellipse at center, rgba(8, 9, 13, 0.22) 15%, rgba(6, 7, 10, 0.88) 88%), linear-gradient(180deg, rgba(6, 7, 10, 0.72) 0%, rgba(6, 7, 10, 0.14) 22%, rgba(6, 7, 10, 0.22) 76%, rgba(6, 7, 10, 0.9) 100%)',
+            'linear-gradient(180deg, rgba(6,7,10,0.62) 0%, rgba(6,7,10,0.06) 24%, rgba(6,7,10,0.18) 58%, rgba(6,7,10,0.92) 100%)',
         }}
       />
 
-      {/* Camada 3: Clima Leve Sem Bonequinhos */}
+      {/* Clima Leve Sem Bonequinhos */}
       <ChronicleWeatherOverlay atmosphere={scene.atmosphere} />
 
-      {/* Camada 4: Shell do Palco CRPG abaixo do GameTopHud */}
-      <div className="relative z-10 flex h-full w-full flex-col justify-between px-4 pb-4 pt-[64px] sm:px-7 sm:pt-[68px]">
-        {/* Topo Discreto da Crônica */}
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 py-1">
+      {/* CAMADA 2: NPC sobre o Cenário com Animação Idle Sutil */}
+      <div
+        aria-hidden={!npcMedia.src}
+        className="pointer-events-none fixed inset-x-0 bottom-[21%] sm:bottom-[23%] z-10 flex justify-center lg:justify-start lg:pl-[9%] xl:pl-[13%]"
+      >
+        <AnimatePresence mode="wait">
+          {npcMedia.src && (
+            <motion.div
+              key={npcMedia.src}
+              initial={{ opacity: 0, x: -24, y: 14 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
+              className="relative flex items-end justify-center"
+            >
+              <motion.div
+                animate={{ y: [0, -5, 0], scaleY: [1, 1.008, 1] }}
+                transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
+                className="origin-bottom"
+              >
+                {npcMedia.isVideo ? (
+                  <video
+                    src={npcMedia.src}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="h-[46vh] max-h-[540px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
+                    style={{
+                      WebkitMaskImage:
+                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
+                      maskImage:
+                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
+                    }}
+                  />
+                ) : (
+                  <img
+                    src={npcMedia.src}
+                    alt={rightLabel.title}
+                    className="h-[46vh] max-h-[540px] w-auto object-contain object-bottom drop-shadow-[0_18px_38px_rgba(0,0,0,0.88)]"
+                    style={{
+                      WebkitMaskImage:
+                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
+                      maskImage:
+                        'linear-gradient(to top, transparent 0%, black 12%, black 100%)',
+                    }}
+                  />
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* CAMADA 4 + CAMADA 3: Shell do Palco (HUD Minimalista no Topo + Bloco Inferior Diálogo/Escolhas) */}
+      <div className="relative z-20 flex h-full w-full flex-col justify-between px-4 pb-3 pt-[62px] sm:px-7 sm:pt-[66px]">
+        {/* CAMADA 4: HUD Minimalista no Topo */}
+        <header className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 py-1">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={onBackToLobby}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/10 bg-[rgba(14,15,20,0.72)] px-3 py-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[#a1a4b0] backdrop-blur-md transition-all hover:border-[rgba(201,168,76,0.48)] hover:text-[#e7e4dc]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/15 bg-[rgba(12,13,18,0.82)] px-3 py-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[#c7cad4] backdrop-blur-md transition-all hover:border-[rgba(201,168,76,0.55)] hover:text-[#f0d080]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Voltar às Crônicas</span>
             </button>
 
-            <div className="min-w-0">
-              <span className="block truncate font-serif text-xs uppercase tracking-[0.12em] text-[#cbb174] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+            <div className="hidden min-w-0 sm:block">
+              <span className="block truncate font-serif text-xs uppercase tracking-[0.12em] text-[#cbb174] drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
                 {adventure.title} • {scene.backdropLabel}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Pílula Discreta do Jogador (Fome V5 + Saldo) */}
+            <div
+              className="inline-flex items-center gap-2.5 rounded-md border border-white/15 bg-[rgba(12,13,18,0.82)] px-3 py-1.5 backdrop-blur-md"
+              title={`Fome V5: ${hunger}/5`}
+            >
+              <span className="hidden md:inline max-w-[130px] truncate font-serif text-[11px] font-semibold uppercase tracking-wider text-[#cbb174]">
+                {character?.name ?? 'Você'}
+              </span>
+              <span className="hidden md:inline text-white/20">|</span>
+              <div className="flex items-center gap-1" aria-label={`Fome V5: ${hunger} de 5`}>
+                {[1, 2, 3, 4, 5].map((level) => (
+                  <span
+                    key={level}
+                    className={cn(
+                      'h-[9px] w-[7px] rounded-[50%_50%_50%_50%/64%_64%_36%_36%] border transition-all duration-200',
+                      level <= hunger
+                        ? 'border-[#fca5a5] bg-[radial-gradient(circle_at_35%_30%,#f87171,#8a0303_75%)] shadow-[0_0_7px_rgba(220,38,38,0.7)]'
+                        : 'border-[rgba(248,113,113,0.4)] bg-white/5',
+                    )}
+                  />
+                ))}
+              </div>
+              {typeof character?.money === 'number' && (
+                <>
+                  <span className="text-white/20">|</span>
+                  <span className="font-mono text-[11px] font-semibold text-emerald-300">
+                    R$ {character.money.toLocaleString('pt-BR')}
+                  </span>
+                </>
+              )}
+            </div>
+
             {sceneHistory.length > 0 && (
               <button
                 type="button"
                 onClick={() => setHistoryOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/10 bg-[rgba(14,15,20,0.72)] px-2.5 py-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[#a1a4b0] backdrop-blur-md transition-all hover:border-[rgba(201,168,76,0.48)] hover:text-[#e7e4dc]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/15 bg-[rgba(12,13,18,0.82)] px-2.5 py-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[#c7cad4] backdrop-blur-md transition-all hover:border-[rgba(201,168,76,0.55)] hover:text-[#f0d080]"
               >
                 <History className="h-3.5 w-3.5" />
                 <span>Histórico</span>
@@ -358,7 +470,7 @@ export function VisualNovelStage({
             )}
 
             {confirmReset ? (
-              <div className="inline-flex items-center gap-2 rounded-md border border-red-500/45 bg-[rgba(16,15,20,0.88)] px-3 py-1 backdrop-blur-md">
+              <div className="inline-flex items-center gap-2 rounded-md border border-red-500/45 bg-[rgba(16,15,20,0.92)] px-3 py-1 backdrop-blur-md">
                 <span className="font-sans text-[11px] text-[#a1a4b0]">
                   Reiniciar?
                 </span>
@@ -387,7 +499,7 @@ export function VisualNovelStage({
                 type="button"
                 disabled={isResetting || isSubmittingChoice}
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/10 bg-[rgba(14,15,20,0.72)] px-2.5 py-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[#a1a4b0] backdrop-blur-md transition-all hover:border-[rgba(201,168,76,0.48)] hover:text-[#e7e4dc] disabled:opacity-50"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/15 bg-[rgba(12,13,18,0.82)] px-2.5 py-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[#c7cad4] backdrop-blur-md transition-all hover:border-[rgba(201,168,76,0.55)] hover:text-[#f0d080] disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reiniciar</span>
@@ -396,422 +508,333 @@ export function VisualNovelStage({
           </div>
         </header>
 
-        {/* Palco Central Simétrico em 3 Colunas */}
-        <main className="my-auto grid w-full max-w-[1380px] self-center overflow-y-auto lg:h-[clamp(460px,74vh,610px)] lg:grid-cols-[clamp(225px,20vw,300px)_1fr_clamp(225px,20vw,300px)] lg:items-stretch lg:gap-[clamp(18px,2.2vw,32px)] lg:overflow-visible gap-4">
-          {/* COLUNA ESQUERDA: VOCÊ */}
-          <aside
-            aria-label="Seu personagem"
-            className={cn(
-              'hidden lg:flex h-full flex-col border-[1.5px] p-[5px] transition-all duration-250',
-              'bg-gradient-to-b from-[rgba(44,48,58,0.72)] to-[rgba(18,20,25,0.9)]',
-              'shadow-[0_22px_54px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.12)]',
-              isPredatorHover
-                ? 'border-[rgba(220,38,38,0.82)] shadow-[0_22px_54px_rgba(0,0,0,0.85),0_0_30px_rgba(185,28,28,0.34)]'
-                : scene.activeSpeakerSide === 'left'
-                  ? 'border-[rgba(203,177,116,0.75)] shadow-[0_22px_54px_rgba(0,0,0,0.8),0_0_26px_rgba(201,168,76,0.16)]'
-                  : 'border-[rgba(164,173,189,0.34)]',
-            )}
-          >
-            <div className="relative min-h-0 flex-1 overflow-hidden border border-[rgba(12,13,17,0.9)] bg-[#0a0b0e]">
-              <img
-                src={playerPortraitSrc}
-                alt={character?.name ?? 'Você'}
-                className={cn(
-                  'block h-full w-full object-cover object-top transition-transform duration-500',
-                  isPredatorHover && 'scale-[1.03]',
-                )}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 shadow-[inset_0_-42px_46px_rgba(8,9,12,0.85),inset_0_0_24px_rgba(0,0,0,0.55)]"
-              />
+        {/* CAMADA 3: Bloco Inferior (Caixa de Diálogo com Plaquinha + Div de Escolhas Integrado) */}
+        <main
+          aria-label="Narrativa e escolhas"
+          className="mt-auto flex w-full max-w-[1040px] flex-col gap-2.5 self-center pb-1 sm:pb-2"
+        >
+          {/* Caixa de Diálogo */}
+          <section className="relative flex flex-col border-[1.5px] border-[rgba(212,207,195,0.45)] bg-[rgba(11,12,17,0.93)] shadow-[0_24px_60px_rgba(0,0,0,0.88),inset_0_0_36px_rgba(0,0,0,0.55)] backdrop-blur-md">
+            {/* Plaquinha do Orador estilo Visual Novel */}
+            <div className="absolute -top-4 left-4 z-[5] border-[1.5px] border-[#cbb174]/85 bg-[#121319] px-4 py-1 shadow-[0_6px_18px_rgba(0,0,0,0.75)]">
+              <span className="font-serif text-xs font-bold uppercase tracking-[0.14em] text-[#f0d080]">
+                {speakerBadgeLabel}
+              </span>
             </div>
 
-            <div className="flex min-h-[64px] shrink-0 flex-col items-center justify-center gap-0.5 border-t border-[rgba(164,173,189,0.25)] bg-gradient-to-b from-[#16181f] to-[#0d0e13] px-2.5 py-2.5 text-center">
-              <div className="max-w-full truncate font-serif text-[15px] font-bold uppercase tracking-[0.08em] text-[#cbb174]">
-                {character?.name ?? 'Você'}
-              </div>
-              <div className="font-serif text-[11px] font-medium uppercase tracking-[0.08em] text-[#a1a5b2]">
-                ({character?.DefinitionClan?.name ?? 'O Vampiro'})
-              </div>
-              <div
-                className="mt-1 flex items-center gap-1.5"
-                title={`Fome V5: ${hunger}/5`}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[4px] border border-[rgba(164,173,189,0.14)]"
+            />
+            <GothicCornerOrnaments />
+
+            <div className="relative z-[2] max-h-[168px] overflow-y-auto px-5 pb-4 pt-6 sm:px-7">
+              <motion.div
+                key={currentNode.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25 }}
+                className="flex flex-col gap-2.5"
               >
-                {[1, 2, 3, 4, 5].map((level) => (
-                  <span
-                    key={level}
-                    className={cn(
-                      'h-[9px] w-[7px] rounded-[50%_50%_50%_50%/64%_64%_36%_36%] border transition-all duration-200',
-                      level <= hunger
-                        ? 'border-[#fca5a5] bg-[radial-gradient(circle_at_35%_30%,#f87171,#8a0303_75%)] shadow-[0_0_7px_rgba(220,38,38,0.7)]'
-                        : 'border-[rgba(248,113,113,0.4)] bg-white/5',
-                    )}
-                  />
-                ))}
-              </div>
-            </div>
-          </aside>
-
-          {/* COLUNA CENTRAL: CAIXA NARRATIVA LIMPA + SUA DECISÃO */}
-          <section
-            aria-label="Narrativa e escolhas"
-            className="flex h-full min-h-0 min-w-0 flex-col gap-3.5"
-          >
-            {/* Caixa Narrativa Superior */}
-            <div className="relative flex min-h-[180px] flex-1 flex-col border-[1.5px] border-[rgba(145,152,168,0.4)] bg-[rgba(15,16,21,0.91)] shadow-[0_24px_56px_rgba(0,0,0,0.76),inset_0_0_42px_rgba(0,0,0,0.55)] backdrop-blur-md">
-              {/* Moldura interna dupla fina */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-[5px] border border-[rgba(164,173,189,0.14)]"
-              />
-              <GothicCornerOrnaments />
-
-              <div className="relative z-[2] flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
-                <motion.div
-                  key={currentNode.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28 }}
-                  className="flex flex-col gap-3.5"
-                >
-                  {currentNode.routedViaDeadNpc && (
-                    <div className="rounded-lg border border-amber-500/45 bg-amber-950/40 px-3.5 py-2 font-sans text-xs text-amber-200">
-                      ⚠️ <strong>Mundo Compartilhado:</strong> O contato original desta cena já morreu em Nocturna — você seguiu pela rota alternativa da cena do crime.
-                    </div>
-                  )}
-                  {narrativeBlocks.map((block, idx) => (
-                    <article key={idx} className="flex flex-col gap-1">
-                      {block.speaker && (
-                        <div className="font-serif text-[13px] font-bold uppercase tracking-[0.08em] text-[#cbb174]">
-                          {block.speaker}
-                        </div>
-                      )}
-                      <p className="font-sans text-[14.5px] leading-[1.6] text-[#e7e4dc] whitespace-pre-line">
-                        {block.text}
-                      </p>
-                    </article>
-                  ))}
-                </motion.div>
-              </div>
-            </div>
-
-            {/* Área SUA DECISÃO ou DESFECHO */}
-            {!currentNode.isEnding ? (
-              <div className="flex shrink-0 flex-col gap-2">
-                <div className="flex items-center justify-between px-1.5">
-                  <span className="font-serif text-xs font-semibold uppercase tracking-[0.14em] text-[#b4b7c3]">
-                    Sua Decisão
-                  </span>
-
-                  {isSubmittingChoice ? (
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#ecd28b]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Processando destino...
-                    </span>
-                  ) : currentNode.choices.length > 0 ? (
-                    <span className="hidden sm:inline font-mono text-[10px] tracking-[0.05em] text-[#a1a4b0]">
-                      Teclas 1–{Math.min(9, currentNode.choices.length)}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  {currentNode.choices.map((choice, idx) => {
-                    const hasTest = Boolean(choice.attributeReq || choice.skillReq);
-                    const difficulty = choice.difficulty ?? 1;
-                    const pool = hasTest
-                      ? estimateCharacterPool(
-                          character,
-                          choice.attributeReq,
-                          choice.skillReq,
-                        )
-                      : null;
-                    const totalDice = pool ? Math.max(1, pool.totalDice) : 0;
-                    const hungerDiceCount = pool
-                      ? Math.min(hunger, totalDice)
-                      : 0;
-                    const regularDiceCount = pool
-                      ? Math.max(0, totalDice - hungerDiceCount)
-                      : 0;
-                    const exactChance =
-                      hasTest && pool
-                        ? calculateExactV5Chance(totalDice, difficulty)
-                        : null;
-
-                    const predator = isPredatorChoice(choice);
-                    const { tag, body } = parseChoiceTag(choice.choiceText);
-                    const attrLabel = [choice.attributeReq, choice.skillReq]
-                      .filter(Boolean)
-                      .join(' + ')
-                      .toUpperCase();
-
-                    const requiredMoney = choice.requiredMoney ?? 0;
-                    const missingMoney =
-                      requiredMoney > 0 && (character?.money ?? 0) < requiredMoney;
-                    const requiredEquipmentId = choice.requiredEquipmentId ?? null;
-                    const ownedEquipment = requiredEquipmentId
-                      ? (character?.CharacterVampireEquipments ?? []).some(
-                          (eq: any) =>
-                            eq.definitionEquipmentId === requiredEquipmentId &&
-                            (eq.quantity ?? 1) > 0,
-                        )
-                      : true;
-                    const missingEquipment = Boolean(requiredEquipmentId && !ownedEquipment);
-                    const isLockedByResource = missingMoney || missingEquipment;
-
-                    return (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        disabled={isSubmittingChoice || isResetting || isLockedByResource}
-                        onMouseEnter={() => setHoveredChoiceId(choice.id)}
-                        onMouseLeave={() =>
-                          setHoveredChoiceId((prev) =>
-                            prev === choice.id ? null : prev,
-                          )
-                        }
-                        onFocus={() => setHoveredChoiceId(choice.id)}
-                        onBlur={() =>
-                          setHoveredChoiceId((prev) =>
-                            prev === choice.id ? null : prev,
-                          )
-                        }
-                        onClick={() => {
-                          setSelectedChoiceId(choice.id);
-                          onChoose(choice.id);
-                        }}
-                        style={{ clipPath: CHAMFER_CLIP }}
-                        className={cn(
-                          'group block w-full cursor-pointer p-[1.5px] text-left transition-all duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60',
-                          'drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] hover:-translate-y-[1px]',
-                          predator
-                            ? 'bg-gradient-to-r from-[rgba(220,75,75,0.75)] via-[rgba(153,27,27,0.6)] to-[rgba(220,75,75,0.75)] hover:from-[#f87171] hover:via-[#ef4444] hover:to-[#f87171]'
-                            : 'bg-gradient-to-r from-[rgba(145,152,168,0.55)] via-[rgba(105,112,126,0.42)] to-[rgba(145,152,168,0.55)] hover:from-[rgba(236,210,139,0.85)] hover:via-[rgba(201,168,76,0.72)] hover:to-[rgba(236,210,139,0.85)]',
-                        )}
-                      >
-                        <div
-                          style={{ clipPath: CHAMFER_CLIP }}
-                          className={cn(
-                            'flex min-h-[48px] w-full flex-col justify-between gap-2 px-5 py-2.5 transition-colors sm:flex-row sm:items-center sm:gap-3',
-                            predator
-                              ? 'bg-gradient-to-b from-[rgba(132,24,24,0.96)] to-[rgba(78,11,11,0.98)] group-hover:from-[rgba(158,28,28,0.98)] group-hover:to-[rgba(96,13,13,0.99)]'
-                              : 'bg-gradient-to-b from-[rgba(31,34,42,0.96)] to-[rgba(18,20,26,0.98)] group-hover:from-[rgba(42,44,54,0.98)] group-hover:to-[rgba(24,26,33,0.99)]',
-                          )}
-                        >
-                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                            <span
-                              className={cn(
-                                'shrink-0 font-mono text-[13px] font-bold',
-                                predator ? 'text-[#fca5a5]' : 'text-[#cbb174]',
-                              )}
-                            >
-                              {idx < 9 ? `${idx + 1}.` : '>'}
-                            </span>
-                            <div className="min-w-0 font-sans text-[13.5px] font-medium leading-snug text-[#f3f1eb]">
-                              {tag && (
-                                <span className="mr-1.5 font-bold tracking-[0.03em] text-[#f5efe0]">
-                                  {tag}
-                                </span>
-                              )}
-                              <span>{body}</span>
-
-                              {(requiredMoney > 0 || requiredEquipmentId) && (
-                                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                  {requiredMoney > 0 && (
-                                    <span
-                                      className={cn(
-                                        'inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-semibold',
-                                        missingMoney
-                                          ? 'border-red-500/60 bg-red-950/70 text-red-200'
-                                          : 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200',
-                                      )}
-                                    >
-                                      {missingMoney
-                                        ? `🔒 Requer R$ ${requiredMoney.toLocaleString('pt-BR')} (consiga em Missões AFK)`
-                                        : `💵 Requer R$ ${requiredMoney.toLocaleString('pt-BR')}`}
-                                    </span>
-                                  )}
-                                  {requiredEquipmentId && (
-                                    <span
-                                      className={cn(
-                                        'inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-semibold',
-                                        missingEquipment
-                                          ? 'border-red-500/60 bg-red-950/70 text-red-200'
-                                          : 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200',
-                                      )}
-                                    >
-                                      {missingEquipment
-                                        ? `🔒 Requer ${choice.requiredEquipmentName || 'Item Especial'} — consiga em Missões AFK`
-                                        : `🎒 Possui: ${choice.requiredEquipmentName || 'Item Especial'}`}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {hasTest && pool && (
-                            <span
-                              className={cn(
-                                'inline-flex shrink-0 items-center gap-1.5 self-start rounded-[5px] border px-2.5 py-1 font-mono text-[10.5px] text-[#f0ece2] sm:self-center',
-                                predator
-                                  ? 'border-[rgba(254,202,202,0.25)] bg-[rgba(42,6,6,0.62)]'
-                                  : 'border-white/15 bg-[rgba(10,10,14,0.56)]',
-                              )}
-                              title={`Parada estimada: ${totalDice}d10 (${regularDiceCount} regulares + ${hungerDiceCount} Dados de Fome)`}
-                            >
-                              <Dices className="h-3 w-3 shrink-0 text-[#cbb174]" />
-                              <span>
-                                {attrLabel} • DIF. {difficulty}
-                              </span>
-                              {exactChance !== null && (
-                                <span className="font-semibold text-[#ecd28b]">
-                                  ({exactChance}% · {regularDiceCount}■{' '}
-                                  {hungerDiceCount}🩸)
-                                </span>
-                              )}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              /* Bloco de Desfecho da Crônica */
-              <div className="flex shrink-0 flex-col gap-3 border border-[rgba(201,168,76,0.38)] bg-[rgba(15,16,21,0.92)] p-4 backdrop-blur-md">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-2 font-serif text-xs font-bold uppercase tracking-[0.12em] text-[#ecd28b]">
-                    <Award className="h-4 w-4" />
-                    <span>Desfecho da Crônica</span>
+                {currentNode.routedViaDeadNpc && (
+                  <div className="rounded-lg border border-amber-500/45 bg-amber-950/40 px-3.5 py-2 font-sans text-xs text-amber-200">
+                    ⚠️ <strong>Mundo Compartilhado:</strong> O contato original desta cena já morreu em Nocturna — você seguiu pela rota alternativa da cena do crime.
                   </div>
-
-                  {hasRewards && lastRewards && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {(lastRewards.exp ?? 0) !== 0 && (
-                        <span className="inline-flex items-center gap-1 rounded border border-[rgba(201,168,76,0.45)] bg-black/50 px-2.5 py-0.5 font-mono text-xs font-bold text-[#ecd28b]">
-                          <Sparkles className="h-3 w-3" />
-                          {(lastRewards.exp ?? 0) > 0
-                            ? `+${lastRewards.exp}`
-                            : lastRewards.exp}{' '}
-                          XP
-                        </span>
-                      )}
-                      {(lastRewards.money ?? 0) !== 0 && (
-                        <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-black/50 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
-                          <Coins className="h-3 w-3" />
-                          {(lastRewards.money ?? 0) > 0
-                            ? `+R$ ${lastRewards.money}`
-                            : `R$ ${lastRewards.money}`}
-                        </span>
-                      )}
-                      {(lastRewards.hunger ?? 0) !== 0 && (
-                        <span className="inline-flex items-center gap-1 rounded border border-red-500/45 bg-black/50 px-2.5 py-0.5 font-mono text-xs font-bold text-red-200">
-                          <Droplets className="h-3 w-3 text-red-400" />
-                          {(lastRewards.hunger ?? 0) > 0
-                            ? `+${lastRewards.hunger}`
-                            : lastRewards.hunger}{' '}
-                          Fome
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <button
-                    type="button"
-                    onClick={onBackToLobby}
-                    style={{ clipPath: CHAMFER_CLIP }}
-                    className="cursor-pointer bg-gradient-to-r from-[rgba(145,152,168,0.55)] via-[rgba(105,112,126,0.42)] to-[rgba(145,152,168,0.55)] p-[1.5px] transition-transform hover:-translate-y-[1px] hover:from-[#ecd28b] hover:to-[#ecd28b]"
-                  >
-                    <span
-                      style={{ clipPath: CHAMFER_CLIP }}
-                      className="flex h-10 items-center justify-center gap-2 bg-gradient-to-b from-[#1f222a] to-[#12141a] px-4 font-serif text-xs font-semibold uppercase tracking-wider text-[#e7e4dc]"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 text-[#cbb174]" />
-                      Voltar às Crônicas
-                    </span>
-                  </button>
-
-                  <Link
-                    to={`/personagem/${characterId}/ficha`}
-                    style={{ clipPath: CHAMFER_CLIP }}
-                    className="bg-gradient-to-r from-[#ecd28b] via-[#c9a84c] to-[#ecd28b] p-[1.5px] transition-transform hover:-translate-y-[1px]"
-                  >
-                    <span
-                      style={{ clipPath: CHAMFER_CLIP }}
-                      className="flex h-10 items-center justify-center gap-2 bg-gradient-to-b from-[#3d3017] to-[#21190b] px-4 font-serif text-xs font-bold uppercase tracking-wider text-[#f7e5b0]"
-                    >
-                      <UserCheck className="h-3.5 w-3.5" />
-                      Gastar XP na Ficha
-                    </span>
-                  </Link>
-
-                  <button
-                    type="button"
-                    disabled={isResetting}
-                    onClick={onReset}
-                    style={{ clipPath: CHAMFER_CLIP }}
-                    className="cursor-pointer bg-gradient-to-r from-[rgba(220,75,75,0.75)] via-[rgba(153,27,27,0.6)] to-[rgba(220,75,75,0.75)] p-[1.5px] transition-transform hover:-translate-y-[1px] disabled:opacity-50"
-                  >
-                    <span
-                      style={{ clipPath: CHAMFER_CLIP }}
-                      className="flex h-10 items-center justify-center gap-2 bg-gradient-to-b from-[#7f1414] to-[#4b0a0a] px-4 font-serif text-xs font-semibold uppercase tracking-wider text-[#fde2e2]"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Rejogar Crônica
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
+                )}
+                {narrativeBlocks.map((block, idx) => (
+                  <article key={idx} className="flex flex-col gap-0.5">
+                    {block.speaker && idx > 0 && (
+                      <div className="font-serif text-[12px] font-bold uppercase tracking-[0.08em] text-[#cbb174]">
+                        {block.speaker}
+                      </div>
+                    )}
+                    <p className="font-sans text-[14.5px] sm:text-[15px] leading-[1.6] text-[#ece9e2] whitespace-pre-line">
+                      {renderHighlightedNarrative(block.text)}
+                    </p>
+                  </article>
+                ))}
+              </motion.div>
+            </div>
           </section>
 
-          {/* COLUNA DIREITA: NPC OU CENA SOLO */}
-          <aside
-            aria-label="Interlocutor ou cenário da cena"
-            className={cn(
-              'hidden lg:flex h-full flex-col border-[1.5px] p-[5px] transition-all duration-250',
-              'bg-gradient-to-b from-[rgba(44,48,58,0.72)] to-[rgba(18,20,25,0.9)]',
-              'shadow-[0_22px_54px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.12)]',
-              scene.activeSpeakerSide === 'right'
-                ? 'border-[rgba(203,177,116,0.75)] shadow-[0_22px_54px_rgba(0,0,0,0.8),0_0_26px_rgba(201,168,76,0.16)]'
-                : 'border-[rgba(164,173,189,0.34)]',
-              rightLabel.isSoloScene &&
-                scene.activeSpeakerSide !== 'right' &&
-                'brightness-[0.86]',
-            )}
-          >
-            <div className="relative min-h-0 flex-1 overflow-hidden border border-[rgba(12,13,17,0.9)] bg-[#0a0b0e]">
-              <img
-                src={rightPortraitSrc}
-                alt={rightLabel.title}
-                className="block h-full w-full object-cover object-top transition-opacity duration-300"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 shadow-[inset_0_-42px_46px_rgba(8,9,12,0.85),inset_0_0_24px_rgba(0,0,0,0.55)]"
-              />
-            </div>
+          {/* Div de Escolhas ou Desfecho logo abaixo do Diálogo */}
+          {!currentNode.isEnding ? (
+            <div className="flex shrink-0 flex-col gap-1.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="font-serif text-[11px] font-semibold uppercase tracking-[0.14em] text-[#cbb174]/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                  Sua Decisão
+                </span>
 
-            <div className="flex min-h-[64px] shrink-0 flex-col items-center justify-center gap-0.5 border-t border-[rgba(164,173,189,0.25)] bg-gradient-to-b from-[#16181f] to-[#0d0e13] px-2.5 py-2.5 text-center">
-              <div className="max-w-full truncate font-serif text-[15px] font-bold uppercase tracking-[0.08em] text-[#cbb174]">
-                {rightLabel.title}
+                {isSubmittingChoice ? (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#ecd28b]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Processando destino...
+                  </span>
+                ) : currentNode.choices.length > 0 ? (
+                  <span className="hidden sm:inline font-mono text-[10px] tracking-[0.05em] text-[#a1a4b0]">
+                    Teclas 1–{Math.min(9, currentNode.choices.length)}
+                  </span>
+                ) : null}
               </div>
-              {rightLabel.subtitle && (
-                <div className="font-serif text-[11px] font-medium uppercase tracking-[0.08em] text-[#a1a5b2]">
-                  {rightLabel.subtitle}
-                </div>
-              )}
-            </div>
-          </aside>
-        </main>
 
-        {/* Espaçador discreto inferior para equilíbrio visual */}
-        <div className="h-2 shrink-0" aria-hidden="true" />
+              <div
+                className={cn(
+                  'grid gap-2',
+                  currentNode.choices.length >= 3 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1',
+                )}
+              >
+                {currentNode.choices.map((choice, idx) => {
+                  const hasTest = Boolean(choice.attributeReq || choice.skillReq);
+                  const difficulty = choice.difficulty ?? 1;
+                  const pool = hasTest
+                    ? estimateCharacterPool(
+                        character,
+                        choice.attributeReq,
+                        choice.skillReq,
+                      )
+                    : null;
+                  const totalDice = pool ? Math.max(1, pool.totalDice) : 0;
+                  const hungerDiceCount = pool
+                    ? Math.min(hunger, totalDice)
+                    : 0;
+                  const regularDiceCount = pool
+                    ? Math.max(0, totalDice - hungerDiceCount)
+                    : 0;
+                  const exactChance =
+                    hasTest && pool
+                      ? calculateExactV5Chance(totalDice, difficulty)
+                      : null;
+
+                  const predator = isPredatorChoice(choice);
+                  const { tag, body } = parseChoiceTag(choice.choiceText);
+                  const attrLabel = [choice.attributeReq, choice.skillReq]
+                    .filter(Boolean)
+                    .join(' + ')
+                    .toUpperCase();
+
+                  const requiredMoney = choice.requiredMoney ?? 0;
+                  const missingMoney =
+                    requiredMoney > 0 && (character?.money ?? 0) < requiredMoney;
+                  const requiredEquipmentId = choice.requiredEquipmentId ?? null;
+                  const ownedEquipment = requiredEquipmentId
+                    ? (character?.CharacterVampireEquipments ?? []).some(
+                        (eq: any) =>
+                          eq.definitionEquipmentId === requiredEquipmentId &&
+                          (eq.quantity ?? 1) > 0,
+                      )
+                    : true;
+                  const missingEquipment = Boolean(requiredEquipmentId && !ownedEquipment);
+                  const isLockedByResource = missingMoney || missingEquipment;
+
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      disabled={isSubmittingChoice || isResetting || isLockedByResource}
+                      onMouseEnter={() => setHoveredChoiceId(choice.id)}
+                      onMouseLeave={() =>
+                        setHoveredChoiceId((prev) =>
+                          prev === choice.id ? null : prev,
+                        )
+                      }
+                      onFocus={() => setHoveredChoiceId(choice.id)}
+                      onBlur={() =>
+                        setHoveredChoiceId((prev) =>
+                          prev === choice.id ? null : prev,
+                        )
+                      }
+                      onClick={() => {
+                        setSelectedChoiceId(choice.id);
+                        onChoose(choice.id);
+                      }}
+                      style={{ clipPath: CHAMFER_CLIP }}
+                      className={cn(
+                        'group block w-full cursor-pointer p-[1.5px] text-left transition-all duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60',
+                        'drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)] hover:-translate-y-[1px]',
+                        predator
+                          ? 'bg-gradient-to-r from-[rgba(220,75,75,0.75)] via-[rgba(153,27,27,0.6)] to-[rgba(220,75,75,0.75)] hover:from-[#f87171] hover:via-[#ef4444] hover:to-[#f87171]'
+                          : 'bg-gradient-to-r from-[rgba(145,152,168,0.55)] via-[rgba(105,112,126,0.42)] to-[rgba(145,152,168,0.55)] hover:from-[rgba(236,210,139,0.85)] hover:via-[rgba(201,168,76,0.72)] hover:to-[rgba(236,210,139,0.85)]',
+                      )}
+                    >
+                      <div
+                        style={{ clipPath: CHAMFER_CLIP }}
+                        className={cn(
+                          'flex min-h-[46px] w-full flex-col justify-between gap-2 px-5 py-2 transition-colors sm:flex-row sm:items-center sm:gap-3',
+                          predator
+                            ? 'bg-gradient-to-b from-[rgba(132,24,24,0.96)] to-[rgba(78,11,11,0.98)] group-hover:from-[rgba(158,28,28,0.98)] group-hover:to-[rgba(96,13,13,0.99)]'
+                            : 'bg-gradient-to-b from-[rgba(28,31,39,0.96)] to-[rgba(15,17,22,0.98)] group-hover:from-[rgba(40,43,53,0.98)] group-hover:to-[rgba(22,24,31,0.99)]',
+                        )}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span
+                            className={cn(
+                              'shrink-0 font-mono text-[13px] font-bold',
+                              predator ? 'text-[#fca5a5]' : 'text-[#cbb174]',
+                            )}
+                          >
+                            {idx < 9 ? `${idx + 1}.` : '>'}
+                          </span>
+                          <div className="min-w-0 font-sans text-[13px] font-medium leading-snug text-[#f3f1eb]">
+                            {tag && (
+                              <span className="mr-1.5 font-bold tracking-[0.03em] text-[#f5efe0]">
+                                {tag}
+                              </span>
+                            )}
+                            <span>{body}</span>
+
+                            {(requiredMoney > 0 || requiredEquipmentId) && (
+                              <div className="mt-1 flex flex-wrap gap-1.5">
+                                {requiredMoney > 0 && (
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10.5px] font-semibold',
+                                      missingMoney
+                                        ? 'border-red-500/60 bg-red-950/70 text-red-200'
+                                        : 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200',
+                                    )}
+                                  >
+                                    {missingMoney
+                                      ? `🔒 Requer R$ ${requiredMoney.toLocaleString('pt-BR')} (consiga em Missões AFK)`
+                                      : `💵 Requer R$ ${requiredMoney.toLocaleString('pt-BR')}`}
+                                  </span>
+                                )}
+                                {requiredEquipmentId && (
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10.5px] font-semibold',
+                                      missingEquipment
+                                        ? 'border-red-500/60 bg-red-950/70 text-red-200'
+                                        : 'border-emerald-500/50 bg-emerald-950/50 text-emerald-200',
+                                    )}
+                                  >
+                                    {missingEquipment
+                                      ? `🔒 Requer ${choice.requiredEquipmentName || 'Item Especial'} — consiga em Missões AFK`
+                                      : `🎒 Possui: ${choice.requiredEquipmentName || 'Item Especial'}`}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {hasTest && pool && (
+                          <span
+                            className={cn(
+                              'inline-flex shrink-0 items-center gap-1.5 self-start rounded-[5px] border px-2.5 py-1 font-mono text-[10.5px] text-[#f0ece2] sm:self-center',
+                              predator
+                                ? 'border-[rgba(254,202,202,0.25)] bg-[rgba(42,6,6,0.62)]'
+                                : 'border-white/15 bg-[rgba(10,10,14,0.56)]',
+                            )}
+                            title={`Parada estimada: ${totalDice}d10 (${regularDiceCount} regulares + ${hungerDiceCount} Dados de Fome)`}
+                          >
+                            <Dices className="h-3 w-3 shrink-0 text-[#cbb174]" />
+                            <span>
+                              {attrLabel} • DIF. {difficulty}
+                            </span>
+                            {exactChance !== null && (
+                              <span className="font-semibold text-[#ecd28b]">
+                                ({exactChance}% · {regularDiceCount}■{' '}
+                                {hungerDiceCount}🩸)
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            /* Bloco de Desfecho da Crônica */
+            <div className="flex shrink-0 flex-col gap-3 border border-[rgba(201,168,76,0.38)] bg-[rgba(15,16,21,0.92)] p-4 backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 font-serif text-xs font-bold uppercase tracking-[0.12em] text-[#ecd28b]">
+                  <Award className="h-4 w-4" />
+                  <span>Desfecho da Crônica</span>
+                </div>
+
+                {hasRewards && lastRewards && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(lastRewards.exp ?? 0) !== 0 && (
+                      <span className="inline-flex items-center gap-1 rounded border border-[rgba(201,168,76,0.45)] bg-black/50 px-2.5 py-0.5 font-mono text-xs font-bold text-[#ecd28b]">
+                        <Sparkles className="h-3 w-3" />
+                        {(lastRewards.exp ?? 0) > 0
+                          ? `+${lastRewards.exp}`
+                          : lastRewards.exp}{' '}
+                        XP
+                      </span>
+                    )}
+                    {(lastRewards.money ?? 0) !== 0 && (
+                      <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-black/50 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
+                        <Coins className="h-3 w-3" />
+                        {(lastRewards.money ?? 0) > 0
+                          ? `+R$ ${lastRewards.money}`
+                          : `R$ ${lastRewards.money}`}
+                      </span>
+                    )}
+                    {(lastRewards.hunger ?? 0) !== 0 && (
+                      <span className="inline-flex items-center gap-1 rounded border border-red-500/45 bg-black/50 px-2.5 py-0.5 font-mono text-xs font-bold text-red-200">
+                        <Droplets className="h-3 w-3 text-red-400" />
+                        {(lastRewards.hunger ?? 0) > 0
+                          ? `+${lastRewards.hunger}`
+                          : lastRewards.hunger}{' '}
+                        Fome
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={onBackToLobby}
+                  style={{ clipPath: CHAMFER_CLIP }}
+                  className="cursor-pointer bg-gradient-to-r from-[rgba(145,152,168,0.55)] via-[rgba(105,112,126,0.42)] to-[rgba(145,152,168,0.55)] p-[1.5px] transition-transform hover:-translate-y-[1px] hover:from-[#ecd28b] hover:to-[#ecd28b]"
+                >
+                  <span
+                    style={{ clipPath: CHAMFER_CLIP }}
+                    className="flex h-10 items-center justify-center gap-2 bg-gradient-to-b from-[#1f222a] to-[#12141a] px-4 font-serif text-xs font-semibold uppercase tracking-wider text-[#e7e4dc]"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-[#cbb174]" />
+                    Voltar às Crônicas
+                  </span>
+                </button>
+
+                <Link
+                  to={`/personagem/${characterId}/ficha`}
+                  style={{ clipPath: CHAMFER_CLIP }}
+                  className="bg-gradient-to-r from-[#ecd28b] via-[#c9a84c] to-[#ecd28b] p-[1.5px] transition-transform hover:-translate-y-[1px]"
+                >
+                  <span
+                    style={{ clipPath: CHAMFER_CLIP }}
+                    className="flex h-10 items-center justify-center gap-2 bg-gradient-to-b from-[#3d3017] to-[#21190b] px-4 font-serif text-xs font-bold uppercase tracking-wider text-[#f7e5b0]"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" />
+                    Gastar XP na Ficha
+                  </span>
+                </Link>
+
+                <button
+                  type="button"
+                  disabled={isResetting}
+                  onClick={onReset}
+                  style={{ clipPath: CHAMFER_CLIP }}
+                  className="cursor-pointer bg-gradient-to-r from-[rgba(220,75,75,0.75)] via-[rgba(153,27,27,0.6)] to-[rgba(220,75,75,0.75)] p-[1.5px] transition-transform hover:-translate-y-[1px] disabled:opacity-50"
+                >
+                  <span
+                    style={{ clipPath: CHAMFER_CLIP }}
+                    className="flex h-10 items-center justify-center gap-2 bg-gradient-to-b from-[#7f1414] to-[#4b0a0a] px-4 font-serif text-xs font-semibold uppercase tracking-wider text-[#fde2e2]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Rejogar Crônica
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
       </div>
 
       {/* Modal Discreto de Histórico da Sessão */}

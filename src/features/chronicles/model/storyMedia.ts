@@ -86,6 +86,47 @@ export function resolveChronicleBackdropImage(
   }
 }
 
+export function resolveChronicleNpcLayerMedia(
+  node: Pick<StoryNode, 'rightCharacterImageUrl'>,
+  scene: Pick<ChronicleStageScene, 'rightActor'>,
+): { src: string | null; isVideo: boolean } {
+  const rawRight = node.rightCharacterImageUrl?.trim() ?? '';
+
+  if (rawRight) {
+    const lowerRight = rawRight.toLowerCase();
+    let resolvedSrc: string | null = null;
+
+    if (
+      lowerRight.includes('/story_assets/') &&
+      (lowerRight.includes('drunk_mortal') || lowerRight.includes('mortal'))
+    ) {
+      resolvedSrc = '/story_assets/crpg/portrait_drunk_mortal.png';
+    } else if (isCustomExternalOrUpload(rawRight) || rawRight.startsWith('/story_assets/')) {
+      resolvedSrc = resolveStoryAssetUrl(rawRight);
+    }
+
+    if (resolvedSrc) {
+      return {
+        src: resolvedSrc,
+        isVideo: /\.(webm|mp4)(\?.*)?$/i.test(resolvedSrc),
+      };
+    }
+  }
+
+  switch (scene.rightActor) {
+    case 'victim':
+      return { src: '/story_assets/crpg/portrait_drunk_mortal.png', isVideo: false };
+    case 'informant':
+    case 'vampire_noble':
+    case 'guard':
+      return { src: '/story_assets/crpg/portrait_informant.png', isVideo: false };
+    case 'none':
+    case 'phone':
+    default:
+      return { src: null, isVideo: false };
+  }
+}
+
 export function resolveChronicleRightPortrait(
   node: Pick<StoryNode, 'rightCharacterImageUrl' | 'backgroundImageUrl'>,
   scene: Pick<ChronicleStageScene, 'rightActor' | 'backdrop'>,
