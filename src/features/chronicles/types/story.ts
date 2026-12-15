@@ -53,6 +53,9 @@ export interface StoryAdventureSummary {
   description: string;
   firstNodeId: string | null;
   maxCompletions?: number | null;
+  exclusiveGroup?: string | null;
+  lockedByExclusiveGroup?: boolean;
+  exclusiveConflictTitle?: string | null;
   totalNodes: number;
   hasActiveProgress: boolean;
   currentNodeId?: string | null;

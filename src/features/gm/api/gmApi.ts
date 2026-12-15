@@ -545,6 +545,7 @@ export function useCreateAdventureMutation() {
       title: string;
       description?: string;
       maxCompletions?: number | null;
+      exclusiveGroup?: string | null;
     }) => {
       const { data } = await httpClient.post<GmStoryAdventure>(
         '/api/gm/story/adventures',

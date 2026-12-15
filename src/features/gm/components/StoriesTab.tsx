@@ -100,6 +100,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
   const [advTitle, setAdvTitle] = useState('');
   const [advDescription, setAdvDescription] = useState('');
   const [advMaxCompletions, setAdvMaxCompletions] = useState('');
+  const [advExclusiveGroup, setAdvExclusiveGroup] = useState('');
 
   // Form do Nó / Cena
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
@@ -193,6 +194,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
     setAdvTitle('');
     setAdvDescription('');
     setAdvMaxCompletions('');
+    setAdvExclusiveGroup('');
   };
 
   const openCreateMode = () => {
@@ -213,6 +215,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
         ? String(adv.maxCompletions)
         : '',
     );
+    setAdvExclusiveGroup(adv.exclusiveGroup ?? '');
     setShowNodeForm(false);
     setChoiceParentNodeId(null);
     setEditSection(section);
@@ -236,6 +239,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
           ? String(activeAdventure.maxCompletions)
           : '',
       );
+      setAdvExclusiveGroup(activeAdventure.exclusiveGroup ?? '');
     }
     setEditSection(section);
   };
@@ -253,6 +257,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
             title: advTitle.trim(),
             description: advDescription.trim(),
             maxCompletions: advMaxCompletions.trim() ? Number(advMaxCompletions) : null,
+            exclusiveGroup: advExclusiveGroup.trim() || null,
           },
         },
         {
@@ -270,6 +275,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
           title: advTitle.trim(),
           description: advDescription.trim(),
           maxCompletions: advMaxCompletions.trim() ? Number(advMaxCompletions) : null,
+          exclusiveGroup: advExclusiveGroup.trim() || null,
         },
         {
           onSuccess: (created) => {
@@ -281,6 +287,7 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
                 ? String(created.maxCompletions)
                 : '',
             );
+            setAdvExclusiveGroup(created.exclusiveGroup ?? '');
             setEditSection('scenes');
             setMode('edit');
             setFeedback({
@@ -520,6 +527,12 @@ export function StoriesTab({ locations, populationItems }: StoriesTabProps = {})
         placeholder="Ilimitado"
         value={advMaxCompletions}
         onChange={(e) => setAdvMaxCompletions(e.target.value)}
+      />
+      <Input
+        label="Grupo de Exclusividade (Opcional)"
+        placeholder="Ex: arco_bela_vista (escolher uma bloqueia as outras do grupo)"
+        value={advExclusiveGroup}
+        onChange={(e) => setAdvExclusiveGroup(e.target.value)}
       />
       <Button
         type="submit"

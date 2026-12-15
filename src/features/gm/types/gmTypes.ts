@@ -509,6 +509,7 @@ export interface GmStoryAdventure {
   description?: string | null;
   firstNodeId?: string | null;
   maxCompletions?: number | null;
+  exclusiveGroup?: string | null;
   userId?: string | null;
   nodes?: GmStoryNode[];
   createdAt?: string;

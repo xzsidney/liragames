@@ -113,6 +113,8 @@ export function ChroniclesLobby({
             const isLimitReached = Boolean(
               adv.maxCompletions && adv.completionCount >= adv.maxCompletions,
             );
+            const isExclusiveLocked = Boolean(adv.lockedByExclusiveGroup);
+            const isStartDisabled = isLimitReached || isExclusiveLocked;
             const isResetting = resettingId === adv.id;
             const isConfirmingReset = confirmResetId === adv.id;
 
@@ -154,6 +156,11 @@ export function ChroniclesLobby({
                           <Clock className="h-3 w-3" />
                           Em Andamento
                         </Badge>
+                      ) : isExclusiveLocked ? (
+                        <Badge variant="muted" className="gap-1 bg-obsidian/85 backdrop-blur-sm">
+                          <Lock className="h-3 w-3" />
+                          Caminho Fechado
+                        </Badge>
                       ) : isLimitReached ? (
                         <Badge variant="muted" className="gap-1 bg-obsidian/85 backdrop-blur-sm">
                           <Lock className="h-3 w-3" />
@@ -173,6 +180,15 @@ export function ChroniclesLobby({
                           Nova
                         </Badge>
                       )}
+
+                      {adv.exclusiveGroup &&
+                        !isExclusiveLocked &&
+                        !adv.hasActiveProgress &&
+                        adv.completionCount === 0 && (
+                          <Badge variant="gold" className="gap-1 bg-obsidian/85 backdrop-blur-sm">
+                            Escolha Exclusiva
+                          </Badge>
+                        )}
 
                       {adv.completionCount > 0 && adv.hasActiveProgress && (
                         <Badge
@@ -205,6 +221,12 @@ export function ChroniclesLobby({
                     {adv.description}
                   </p>
 
+                  {isExclusiveLocked && (
+                    <p className="rounded-lg border border-lead/80 bg-obsidian/70 px-3 py-2 font-sans text-xs text-parchment-muted">
+                      Bloqueada: você escolheu &ldquo;{adv.exclusiveConflictTitle || 'outra crônica deste arco'}&rdquo;.
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-lead/60">
                     {adv.hasActiveProgress ? (
                       <Button
@@ -218,14 +240,18 @@ export function ChroniclesLobby({
                       </Button>
                     ) : (
                       <Button
-                        variant={isLimitReached ? 'outline' : 'blood'}
+                        variant={isStartDisabled ? 'outline' : 'blood'}
                         size="md"
-                        disabled={isLimitReached}
+                        disabled={isStartDisabled}
                         onClick={() => onSelectAdventure(adv.id)}
                         className="flex-1 sm:flex-none"
                       >
                         <BookOpen className="h-4 w-4" />
-                        {isLimitReached ? 'Crônica Encerrada' : 'Iniciar Crônica'}
+                        {isExclusiveLocked
+                          ? 'Bloqueada por Escolha'
+                          : isLimitReached
+                            ? 'Crônica Encerrada'
+                            : 'Iniciar Crônica'}
                       </Button>
                     )}
 
